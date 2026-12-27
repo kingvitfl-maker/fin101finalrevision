@@ -956,6 +956,53 @@
       viewport.setAttribute("transform", `translate(${mmTransform.x.toFixed(1)}, ${mmTransform.y.toFixed(1)}) scale(${mmTransform.scale.toFixed(3)})`);
     }
 
+    function computeFocusTransform(focusItem, layout) {
+      const rect = stage.getBoundingClientRect();
+      const sw = rect.width || 960;
+      const sh = rect.height || 580;
+
+      // Collect the focused node + all visible descendants in its branch
+      const branch = [focusItem];
+      const descendantIds = new Set([focusItem.id]);
+      let added = true;
+      while (added) {
+        added = false;
+        layout.nodes.forEach((n) => {
+          if (n.parent && descendantIds.has(n.parent.id) && !descendantIds.has(n.id)) {
+            descendantIds.add(n.id);
+            branch.push(n);
+            added = true;
+          }
+        });
+      }
+
+      let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
+      branch.forEach((n) => {
+        const left = n.x - 18;
+        const right = n.x - 18 + n.rectW + (n.hasChildren ? 28 : 0);
+        const top = n.y - n.rectH / 2;
+        const bottom = n.y + n.rectH / 2;
+        if (left < minX) minX = left;
+        if (right > maxX) maxX = right;
+        if (top < minY) minY = top;
+        if (bottom > maxY) maxY = bottom;
+      });
+
+      const bw = Math.max(maxX - minX, 1);
+      const bh = Math.max(maxY - minY, 1);
+      const padLeft = 44, padRight = 84, padY = 48;
+      const availW = Math.max(200, sw - padLeft - padRight);
+      const availH = Math.max(200, sh - padY * 2);
+      const sc = Math.max(0.62, Math.min(1.08, Math.min(availW / bw, availH / bh)));
+      const cx = minX + bw / 2;
+      const cy = minY + bh / 2;
+      return {
+        scale: sc,
+        x: (sw - 32) / 2 - cx * sc,
+        y: sh / 2 - cy * sc,
+      };
+    }
+
     function computeFitTransform(bounds) {
       const rect = stage.getBoundingClientRect();
       const sw = rect.width || 960;
@@ -1078,18 +1125,31 @@
       g.addEventListener("click", (e) => {
         e.stopPropagation();
         if (it.hasChildren) {
-          mmExpanded[mm.id][it.id] = !mmExpanded[mm.id][it.id];
-          updateTree(it.id, true, true);
+          const nextOpen = !mmExpanded[mm.id][it.id];
+          mmExpanded[mm.id][it.id] = nextOpen;
+          mmActiveLeaf = it.id;
+          updateTree(it.id, true, true, nextOpen ? "focus" : "fit");
         } else {
           mmActiveLeaf = mmActiveLeaf === it.id ? null : it.id;
           nodeEls.forEach((el, nid) => el.classList.toggle("nlm-active", nid === mmActiveLeaf));
+          if (mmActiveLeaf && currentLayout) {
+            const target = currentLayout.nodes.find((n) => n.id === it.id);
+            if (target) {
+              const rect = stage.getBoundingClientRect();
+              const sw = rect.width || 960;
+              const sh = rect.height || 580;
+              const sc = Math.max(mmTransform.scale, 0.96);
+              const cx = target.x - 18 + target.rectW / 2;
+              animateCameraTo({ scale: sc, x: (sw - 32) / 2 - cx * sc, y: sh / 2 - target.y * sc }, 420);
+            }
+          }
         }
       });
 
       return g;
     }
 
-    function updateTree(originId = null, shouldFit = true, animate = true) {
+    function updateTree(originId = null, shouldFit = true, animate = true, cameraMode = "fit") {
       if (animFrame) cancelAnimationFrame(animFrame);
       const layout = computeNlmLayout(mm);
       currentLayout = layout;
@@ -1227,7 +1287,11 @@
       else animFrame = requestAnimationFrame(drawFrame);
 
       if (shouldFit) {
-        animateCameraTo(computeFitTransform(layout.bounds), animate ? 440 : 0);
+        if (cameraMode === "focus" && targetOrigin) {
+          animateCameraTo(computeFocusTransform(targetOrigin, layout), animate ? 480 : 0);
+        } else {
+          animateCameraTo(computeFitTransform(layout.bounds), animate ? 440 : 0);
+        }
       }
     }
 
