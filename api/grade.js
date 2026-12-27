@@ -215,6 +215,7 @@ Teaching & Grading Rules:
 - For "Show Graphically" questions: grade 50% on naming the exact curve/price-control & shift direction, and 50% on the exact effect on Equilibrium Price (P*) and Quantity (Q*) (including "uncertain" when simultaneous shifts conflict). Explain the real-world intuition clearly (how buyers/sellers react and why shortage/surplus moves P* and Q*).
 - For Production/Cost Tables & Elasticity questions: show the exact formula, plug in every number step-by-step, state the final values, and explain the classification/rule.
 - ALWAYS fill in "correctAnswer" with the complete, clean, ready-to-write exam answer (including all key numbers, curve shifts, and P*/Q* conclusions).
+- Write ALL formulas and math in clean plain text using Unicode symbols (×, ÷, Δ, →, ⇒, −, |PED| > 1). NEVER use LaTeX commands like \frac, \text, \[, \], or $...$.
 
 Respond with ONLY a valid JSON object matching this exact schema (no markdown fences, no extra text outside JSON; use \\n for line breaks inside strings):
 {
