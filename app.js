@@ -13,6 +13,8 @@
     tfAnswers: {},
     completed: {},
     openedMindMaps: {},
+    aiGrades: {},
+    aiDrafts: {},
     sidebarCollapsed: false,
     hideAr: true,
     langPromptSeen: false,
@@ -1859,18 +1861,52 @@
     });
   }
 
-  // ==================== VIEW 6: PROBLEMS, TABLES & 9 GRAPHS ====================
+  // ==================== VIEW 6: PROBLEMS, TABLES & 9 GRAPHS + AI GRADER ====================
+  async function requestAIGrade(payload) {
+    const res = await fetch("/api/grade", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      throw new Error(data.error || `Grading failed (${res.status})`);
+    }
+    return data;
+  }
+
+  function renderAiResultHtml(res) {
+    if (!res) return "";
+    const cls = res.verdict === "correct" ? "ai-ok" : (res.verdict === "partial" ? "ai-part" : "ai-bad");
+    const icon = res.verdict === "correct" ? "✓" : (res.verdict === "partial" ? "◐" : "✗");
+    const provLbl = res.provider === "rubric" ? "Instant Rubric" : `AI Grader (${res.provider})`;
+    return `
+      <div class="ai-result-box ${cls}">
+        <div class="ai-res-head">
+          <span class="ai-score-pill">${icon} Score: ${res.score} / ${res.maxScore}</span>
+          <span class="ai-prov-tag">${escapeHtml(provLbl)}</span>
+        </div>
+        <div class="ai-fb-en">${escapeHtml(res.feedbackEn || "")}</div>
+        ${res.feedbackAr ? `<div class="ar-line ai-fb-ar">${escapeHtml(res.feedbackAr)}</div>` : ""}
+      </div>`;
+  }
+
   function renderProblems() {
+    if (!state.aiGrades) state.aiGrades = {};
+    if (!state.aiDrafts) state.aiDrafts = {};
+
     appRoot.innerHTML = `
       <div class="section-head">
         <div>
-          <div class="sh-kicker">WRITTEN EXAM PRACTICE • TABLES, ELASTICITY &amp; 9 GRAPHS</div>
+          <div class="sh-kicker">WRITTEN EXAM PRACTICE • AI-GRADED TABLES, ELASTICITY &amp; 9 GRAPHS</div>
           <div class="sh-title">Written Exam Bank: Production/Cost Tables, Elasticity &amp; 9 Graphs</div>
-          <div class="ar-only" dir="rtl" style="font-size:12.5px;color:#94A3B8;margin-top:2px;text-align:left;">بنك المسائل المقالية وجداول الإنتاج والتكاليف ورسومات التوازن</div>
+          <div class="ar-only" dir="rtl" style="font-size:12.5px;color:#94A3B8;margin-top:2px;text-align:left;">اكتب إجابتك تحت أي مسألة أو رسمة وخلي الذكاء الاصطناعي يصححها على نموذج الدكتورة فوراً</div>
         </div>
         <button class="btn-secondary" id="toggleProbSolBtn">${state.hideProbSols ? "Show All Solutions" : "Practice Mode (Blur Solutions)"}</button>
       </div>
       <div class="ch-body ${state.hideProbSols ? "hide-sols" : ""}" id="probWrap">${DATA.problemsHtml}</div>
+
+      <div class="final-score-card" id="probAiSummary"></div>
 
       <div class="bottom-nav-bar">
         <button class="btn-secondary" id="probPrevBtn">← Previous: Question Bank (96)</button>
@@ -1886,6 +1922,133 @@
     });
     document.getElementById("probPrevBtn").addEventListener("click", () => setView("quiz"));
     document.getElementById("probNextBtn").addEventListener("click", () => setView("mock"));
+
+    // Attach interactive AI Grader to all 17 Problem & Show Graphically cards
+    const wrap = document.getElementById("probWrap");
+    const cards = Array.from(wrap.querySelectorAll(".card.card-ltr, .sg-card"));
+    const cardIds = [];
+
+    function updateProbSummary() {
+      const box = document.getElementById("probAiSummary");
+      if (!box) return;
+      let gradedCount = 0, sumScore = 0, sumMax = 0;
+      cardIds.forEach((cid) => {
+        const g = state.aiGrades[cid];
+        if (g) {
+          gradedCount++;
+          sumScore += g.score;
+          sumMax += g.maxScore;
+        }
+      });
+      const pct = sumMax > 0 ? Math.round((sumScore / sumMax) * 100) : 0;
+      box.innerHTML = `
+        <div class="fsc-head">
+          <div>
+            <div class="fsc-kicker">AI WRITTEN PRACTICE SCORE <span class="ar-only" dir="rtl">• نتيجة تصحيح المسائل والرسومات بالذكاء الاصطناعي</span></div>
+            <div class="fsc-title">${gradedCount > 0 ? `Graded ${gradedCount} / ${cardIds.length} Written Items — ${sumScore} / ${sumMax} (${pct}%)` : `Write &amp; Grade Any of the ${cardIds.length} Problems or Graphs with AI`}</div>
+          </div>
+          ${gradedCount > 0 ? `<button class="btn-secondary" id="resetProbAiBtn" style="padding:6px 12px;font-size:12px;">↻ Reset AI Grades</button>` : ""}
+        </div>
+        <div class="fsc-bar"><div class="fsc-bar-fill" style="width:${pct}%;"></div></div>`;
+      const rBtn = document.getElementById("resetProbAiBtn");
+      if (rBtn) {
+        rBtn.addEventListener("click", () => {
+          cardIds.forEach((cid) => { delete state.aiGrades[cid]; delete state.aiDrafts[cid]; });
+          saveState();
+          renderProblems();
+        });
+      }
+    }
+
+    cards.forEach((cardEl, idx) => {
+      const isGraph = cardEl.classList.contains("sg-card");
+      const cid = isGraph ? `sg_${idx}` : `prob_${idx}`;
+      cardIds.push(cid);
+
+      const titleEl = cardEl.querySelector(".card-title span") || cardEl.querySelector(".q-num");
+      const stemEl = cardEl.querySelector(".q-stem");
+      const titleText = ((titleEl ? titleEl.textContent : `Item ${idx + 1}`) + (stemEl ? " — " + stemEl.textContent : "")).replace(/\s+/g, " ").trim();
+      const fullCardText = cardEl.textContent.replace(/\s+/g, " ").trim();
+      const savedGrade = state.aiGrades[cid];
+      const savedDraft = state.aiDrafts[cid] || "";
+
+      const panel = document.createElement("div");
+      panel.className = "ai-grader-wrap";
+      panel.innerHTML = `
+        <div class="ai-grader-top">
+          <button class="ai-toggle-btn" type="button">
+            <span>✨ ${savedGrade ? "Edit Answer / Re-Grade with AI" : (isGraph ? "Write Your Shift & P*/Q* Comment — Grade with AI" : "Write Your Solution — Grade with AI")}</span>
+            ${savedGrade ? `<span class="ai-mini-pill ${savedGrade.verdict === "correct" ? "ok" : (savedGrade.verdict === "partial" ? "part" : "bad")}">${savedGrade.score}/${savedGrade.maxScore}</span>` : ""}
+          </button>
+        </div>
+        <div class="ai-grader-body ${savedGrade ? "" : "hidden"}">
+          <textarea class="ai-input" rows="${isGraph ? 3 : 4}" placeholder="${isGraph ? "Example: Supply shifts RIGHT (S1 → S2) due to lower input cost. As a result, Equilibrium Price (P*) FALLS and Equilibrium Quantity (Q*) RISES." : "Write your computed numbers, formula steps, and classification (English or Arabic)..."}">${escapeHtml(savedDraft)}</textarea>
+          <div class="ai-btn-row">
+            <button class="btn-primary ai-submit-btn" type="button">✨ Grade with AI (/10)</button>
+            <span class="ai-status-txt"></span>
+          </div>
+          <div class="ai-res-slot">${renderAiResultHtml(savedGrade)}</div>
+        </div>`;
+
+      const toggleBtn = panel.querySelector(".ai-toggle-btn");
+      const bodyEl = panel.querySelector(".ai-grader-body");
+      const inputEl = panel.querySelector(".ai-input");
+      const submitBtn = panel.querySelector(".ai-submit-btn");
+      const statusEl = panel.querySelector(".ai-status-txt");
+      const resSlot = panel.querySelector(".ai-res-slot");
+
+      toggleBtn.addEventListener("click", () => {
+        bodyEl.classList.toggle("hidden");
+        if (!bodyEl.classList.contains("hidden")) inputEl.focus();
+      });
+      inputEl.addEventListener("input", () => {
+        state.aiDrafts[cid] = inputEl.value;
+        saveState();
+      });
+      submitBtn.addEventListener("click", async () => {
+        const ans = inputEl.value.trim();
+        if (ans.length < 3) {
+          statusEl.textContent = "Write your answer first.";
+          statusEl.style.color = "var(--coral)";
+          return;
+        }
+        submitBtn.disabled = true;
+        submitBtn.textContent = "⏳ Grading with AI...";
+        statusEl.textContent = "";
+        try {
+          const result = await requestAIGrade({
+            title: titleText.slice(0, 260),
+            question: titleText.slice(0, 1200),
+            modelAnswer: fullCardText.slice(0, 2800),
+            studentAnswer: ans,
+            maxScore: 10,
+          });
+          state.aiGrades[cid] = result;
+          state.aiDrafts[cid] = ans;
+          saveState();
+          resSlot.innerHTML = renderAiResultHtml(result);
+          updateProbSummary();
+          if (result.score >= 8) {
+            burstConfettiAtRect(submitBtn.getBoundingClientRect(), { count: 36, spread: 105, speedMin: 4.2, speedMax: 9.8, lift: 1.5 });
+          }
+          // Reveal blurred solution for this card cleanly after grading
+          cardEl.querySelectorAll(".prob-ans, .sg-comment").forEach((el) => {
+            el.style.filter = "none";
+            el.style.opacity = "1";
+          });
+        } catch (err) {
+          statusEl.textContent = err.message || "Could not grade right now.";
+          statusEl.style.color = "var(--coral)";
+        } finally {
+          submitBtn.disabled = false;
+          submitBtn.textContent = "✨ Grade with AI (/10)";
+        }
+      });
+
+      cardEl.appendChild(panel);
+    });
+
+    updateProbSummary();
   }
 
   // ==================== VIEW 7: FULL 60-MIN MOCK FINAL EXAM ====================
@@ -1895,6 +2058,8 @@
   }
 
   function renderMockExam() {
+    if (!state.aiGrades) state.aiGrades = {};
+    if (!state.aiDrafts) state.aiDrafts = {};
     let mcqScore = 0, tfScore = 0;
     const mcqPickedCount = Object.keys(state.mockMcq).length;
     const tfPickedCount = Object.keys(state.mockTf).length;
@@ -1903,6 +2068,11 @@
     DATA.mock.tfs.forEach((tf) => { if (state.mockTf[tf.num] === tf.isTrue) tfScore++; });
     const objScore = mcqScore + tfScore;
     const objPct = Math.round((objScore / 16) * 100);
+    const wKeys = ["mock_secC", "mock_secD", "mock_secE"];
+    const writtenGradedCount = wKeys.filter((k) => !!state.aiGrades[k]).length;
+    const writtenScore = wKeys.reduce((acc, k) => acc + (state.aiGrades[k]?.score || 0), 0);
+    const grandTotal = objScore + writtenScore;
+    const grandPct = Math.round((grandTotal / 40) * 100);
 
     appRoot.innerHTML = `
       <div class="section-head">
@@ -1946,19 +2116,28 @@
       </div>
 
       <div class="card card-ltr">
-        <div class="card-title"><span>Section C, D &amp; E: Written Section (24 Marks — Table + 2 Elasticity + 2 Graphs)</span> <span class="tag">24 MARKS</span></div>
+        <div class="card-title"><span>Section C, D &amp; E: Written Section — AI Graded (24 Marks)</span> <span class="tag">${writtenScore} / 24 AI MARKS</span></div>
         <div class="c-stack">
           <div class="c-box">
             <div class="c-en"><strong>Section C (8 Marks — Short-Run Cost Table):</strong> Given Q=0 (TVC=0, TC=60); Q=1 (TVC=30); Q=2 (TC=110); Q=3 (AVC=30); Q=4 (MC=50). Compute TFC, TVC, TC, AFC, AVC, ATC, and MC for all rows!</div>
-            <div class="c-ar">أكمل جدول التكاليف القصيرة بالكامل في ورقة خارجية ثم افتح نموذج الحل تحت.</div>
+            <div class="c-ar">أكمل جدول التكاليف القصيرة بالكامل ثم اضغط تصحيح بالذكاء الاصطناعي.</div>
+            <textarea class="ai-input" data-mock-w="mock_secC" rows="3" placeholder="Example: TFC=60 all rows. Q1: TC=90, MC=30...">${escapeHtml(state.aiDrafts.mock_secC || "")}</textarea>
+            <div class="ai-btn-row"><button class="btn-primary mock-ai-btn" data-sec="mock_secC" type="button">✨ Grade Section C with AI (/8)</button><span class="ai-status-txt" id="st_mock_secC"></span></div>
+            <div id="res_mock_secC">${renderAiResultHtml(state.aiGrades.mock_secC)}</div>
           </div>
           <div class="c-box">
             <div class="c-en"><strong>Section D (8 Marks — Elasticity):</strong> (D1) Headphones P drops $40 → $30, Qd rises 100 → 140. Find Midpoint PED, classify, and state TR effect. (D2) Income +20% ⇒ Organic juice +30%, Instant noodles −10%. Find both IEDs &amp; classify.</div>
-            <div class="c-ar">احسب مرونة الطلب السعرية بقانون المنتصف ومرونة الدخل للنسب المئوية مع تصنيف كل سلعة.</div>
+            <div class="c-ar">احسب مرونة الطلب السعرية بقانون المنتصف ومرونة الدخل مع التصنيف ثم اضغط تصحيح.</div>
+            <textarea class="ai-input" data-mock-w="mock_secD" rows="3" placeholder="Write your PED, TR effect, and both IED values + classifications...">${escapeHtml(state.aiDrafts.mock_secD || "")}</textarea>
+            <div class="ai-btn-row"><button class="btn-primary mock-ai-btn" data-sec="mock_secD" type="button">✨ Grade Section D with AI (/8)</button><span class="ai-status-txt" id="st_mock_secD"></span></div>
+            <div id="res_mock_secD">${renderAiResultHtml(state.aiGrades.mock_secD)}</div>
           </div>
           <div class="c-box">
             <div class="c-en"><strong>Section E (8 Marks — Show Graphically + Full Comment):</strong> (E1) Lower battery manufacturing costs in Electric Cars market. (E2) Study shows almonds boost memory WHILE drought destroys almond farms.</div>
-            <div class="c-ar">ارسم المنحنيات بالمحاور والأسهم واكتب التعليق الكامل على أثر سعر وكمية التوازن.</div>
+            <div class="c-ar">اكتب اتجاه انتقال المنحنيات والتعليق الكامل على أثر سعر وكمية التوازن.</div>
+            <textarea class="ai-input" data-mock-w="mock_secE" rows="3" placeholder="E1: Supply shifts... P*..., Q*... | E2: Demand shifts... & Supply shifts...">${escapeHtml(state.aiDrafts.mock_secE || "")}</textarea>
+            <div class="ai-btn-row"><button class="btn-primary mock-ai-btn" data-sec="mock_secE" type="button">✨ Grade Section E with AI (/8)</button><span class="ai-status-txt" id="st_mock_secE"></span></div>
+            <div id="res_mock_secE">${renderAiResultHtml(state.aiGrades.mock_secE)}</div>
           </div>
         </div>
         <button class="btn-secondary" id="toggleWrittenKeyBtn" style="margin-top:12px;">Show Written Model Answers (C, D, E)</button>
@@ -1969,34 +2148,34 @@
         </div>
       </div>
 
-      ${state.mockGraded ? `
+      ${(state.mockGraded || writtenGradedCount > 0) ? `
         <div class="final-score-card" id="mockFinalScore">
           <div class="fsc-head">
             <div>
               <div class="fsc-kicker">MOCK EXAM FINAL RESULT <span class="ar-only" dir="rtl">• النتيجة الإجمالية للامتحان التجريبي</span></div>
-              <div class="fsc-title">Final Objective Score: ${objScore} / 16 (${objPct}%)</div>
-              <div class="ar-only" dir="rtl" style="font-size:12px;color:#94A3B8;margin-top:2px;text-align:left;">نتيجتك النهائية في الاختياري والصح والغلط: ${objScore} من 16 (${objPct}%) — واجمع عليها درجتك في المقالي من 24</div>
+              <div class="fsc-title">${writtenGradedCount > 0 ? `Total Final Exam Score: ${grandTotal} / 40 (${grandPct}%)` : `Final Objective Score: ${objScore} / 16 (${objPct}%)`}</div>
+              <div class="ar-only" dir="rtl" style="font-size:12px;color:#94A3B8;margin-top:2px;text-align:left;">الاختياري والصح والغلط: ${objScore}/16 • المقالي بالـ AI: ${writtenScore}/24 • الإجمالي: ${grandTotal}/40</div>
             </div>
             <button class="btn-secondary" id="resetMockBottomBtn" style="padding:7px 13px;font-size:12px;">↻ Retake Exam</button>
           </div>
           <div class="fsc-grid">
             <div class="fsc-box">
-              <div class="fsc-lbl">Section A (MCQs)</div>
-              <div class="fsc-val">${mcqScore} <span>/ 8</span></div>
-              <div class="fsc-sub">${Math.round((mcqScore / 8) * 100)}% accuracy</div>
+              <div class="fsc-lbl">Objective (A + B)</div>
+              <div class="fsc-val">${objScore} <span>/ 16</span></div>
+              <div class="fsc-sub">MCQ ${mcqScore}/8 · T/F ${tfScore}/8</div>
             </div>
             <div class="fsc-box">
-              <div class="fsc-lbl">Section B (True/False)</div>
-              <div class="fsc-val">${tfScore} <span>/ 8</span></div>
-              <div class="fsc-sub">${Math.round((tfScore / 8) * 100)}% accuracy</div>
+              <div class="fsc-lbl">Written AI (C + D + E)</div>
+              <div class="fsc-val">${writtenScore} <span>/ 24</span></div>
+              <div class="fsc-sub">${writtenGradedCount} / 3 sections graded</div>
             </div>
             <div class="fsc-box fsc-total">
-              <div class="fsc-lbl">Total Objective</div>
-              <div class="fsc-val">${objScore} <span>/ 16</span></div>
-              <div class="fsc-sub">${objPct}% (+ 24 Written = 40)</div>
+              <div class="fsc-lbl">Grand Total</div>
+              <div class="fsc-val">${grandTotal} <span>/ 40</span></div>
+              <div class="fsc-sub">${grandPct}% overall score</div>
             </div>
           </div>
-          <div class="fsc-bar"><div class="fsc-bar-fill" style="width:${objPct}%;"></div></div>
+          <div class="fsc-bar"><div class="fsc-bar-fill" style="width:${writtenGradedCount > 0 ? grandPct : objPct}%;"></div></div>
         </div>` : ""}
 
       <div class="bottom-nav-bar">
@@ -2088,6 +2267,7 @@
     });
     const doResetMock = () => {
       state.mockMcq = {}; state.mockTf = {}; state.mockGraded = false;
+      wKeys.forEach((k) => { delete state.aiGrades[k]; delete state.aiDrafts[k]; });
       timerSeconds = 60 * 60; timerRunning = false;
       saveState(); renderMockExam();
       window.scrollTo({ top: 0, behavior: "smooth" });
@@ -2095,6 +2275,62 @@
     document.getElementById("resetMockBtn").addEventListener("click", doResetMock);
     const resetMockBottom = document.getElementById("resetMockBottomBtn");
     if (resetMockBottom) resetMockBottom.addEventListener("click", doResetMock);
+
+    const MOCK_WRITTEN_RUBRIC = {
+      mock_secC: {
+        title: "Mock Section C: Short-Run Cost Table (8 Marks)",
+        question: "Given Q=0 (TVC=0, TC=60); Q=1 (TVC=30); Q=2 (TC=110); Q=3 (AVC=30); Q=4 (MC=50). Compute TFC, TVC, TC, AFC, AVC, ATC, and MC for all rows.",
+        modelAnswer: "TFC=60 all rows. Q1: TVC=30, TC=90, AFC=60, AVC=30, ATC=90, MC=30. Q2: TVC=50, TC=110, AFC=30, AVC=25, ATC=55, MC=20. Q3: TVC=90, TC=150, AFC=20, AVC=30, ATC=50, MC=40. Q4: TVC=140, TC=200, AFC=15, AVC=35, ATC=50, MC=50.",
+      },
+      mock_secD: {
+        title: "Mock Section D: Elasticity Problems (8 Marks)",
+        question: "D1: Headphones P drops $40 to $30, Qd rises 100 to 140 (Midpoint PED, classify, TR effect). D2: Income +20% => Organic juice +30%, Instant noodles -10% (both IEDs & classify).",
+        modelAnswer: "D1: Midpoint PED = (40/-10)*(70/240) = -1.17 (Elastic, |PED|>1 => TR rises from $4,000 to $4,200). D2: Juice IED = +30%/+20% = +1.5 (Normal Luxury); Noodles IED = -10%/+20% = -0.5 (Inferior Good).",
+      },
+      mock_secE: {
+        title: "Mock Section E: Show Graphically + Comment (8 Marks)",
+        question: "E1: Lower battery manufacturing costs in Electric Cars market. E2: Study shows almonds boost memory WHILE drought destroys almond farms.",
+        modelAnswer: "E1: Lower input cost shifts Supply RIGHT (S1->S2) => Equilibrium Price P* FALLS and Equilibrium Quantity Q* RISES. E2: Demand shifts RIGHT AND Supply shifts LEFT => P* DEFINITELY RISES, Q* is UNCERTAIN.",
+      },
+    };
+
+    document.querySelectorAll("[data-mock-w]").forEach((ta) => {
+      ta.addEventListener("input", () => {
+        state.aiDrafts[ta.dataset.mockW] = ta.value;
+        saveState();
+      });
+    });
+    document.querySelectorAll(".mock-ai-btn").forEach((btn) => {
+      btn.addEventListener("click", async () => {
+        const sec = btn.dataset.sec;
+        const ta = document.querySelector(`[data-mock-w="${sec}"]`);
+        const stEl = document.getElementById(`st_${sec}`);
+        const ans = (ta ? ta.value : "").trim();
+        if (ans.length < 3) {
+          if (stEl) { stEl.textContent = "Write your answer first."; stEl.style.color = "var(--coral)"; }
+          return;
+        }
+        btn.disabled = true;
+        btn.textContent = "⏳ Grading...";
+        if (stEl) stEl.textContent = "";
+        try {
+          const rub = MOCK_WRITTEN_RUBRIC[sec];
+          const res = await requestAIGrade({ ...rub, studentAnswer: ans, maxScore: 8 });
+          state.aiGrades[sec] = res;
+          state.aiDrafts[sec] = ans;
+          saveState();
+          const rect = btn.getBoundingClientRect();
+          renderMockExam();
+          if (res.score >= 6) {
+            burstConfettiAtRect(rect, { count: 34, spread: 100, speedMin: 4.2, speedMax: 9.5, lift: 1.5 });
+          }
+        } catch (err) {
+          if (stEl) { stEl.textContent = err.message || "Error grading."; stEl.style.color = "var(--coral)"; }
+          btn.disabled = false;
+          btn.textContent = "✨ Grade with AI (/8)";
+        }
+      });
+    });
     document.getElementById("toggleWrittenKeyBtn").addEventListener("click", (e) => {
       const box = document.getElementById("writtenKeyBox");
       const hidden = box.classList.toggle("hidden");
