@@ -1601,9 +1601,17 @@
     };
   }
 
+  function removeQuizBottomBar() {
+    const existing = document.getElementById("quizBottomBar");
+    if (existing) existing.remove();
+    document.body.classList.remove("has-quiz-dock");
+  }
+
   function renderQuiz(preserveScroll = false) {
     if (!state.aiGrades) state.aiGrades = {};
     if (!state.aiDrafts) state.aiDrafts = {};
+    const validTabs = ["mcq", "tf", "problems", "result"];
+    const activeTab = validTabs.includes(state.quizTab) ? state.quizTab : "mcq";
     const prevScrollY = preserveScroll ? window.scrollY : null;
 
     let mcqOk = 0, mcqBad = 0, mcqAns = 0;
@@ -1621,12 +1629,36 @@
       }
     });
 
+    const PROB_TOTAL = 17;
+    function getAiProblemStats() {
+      let count = 0, sum = 0, gradedMax = 0;
+      Object.entries(state.aiGrades || {}).forEach(([k, g]) => {
+        if ((k.startsWith("prob_") || k.startsWith("sg_")) && g) {
+          count++;
+          sum += Number(g.score) || 0;
+          gradedMax += Number(g.maxScore) || 10;
+        }
+      });
+      return { count, sum, gradedMax, totalMax: PROB_TOTAL * 10 };
+    }
+    const aiStats = getAiProblemStats();
+
     const totalQ = DATA.mcqs.length + DATA.tfs.length;
     const totalOk = mcqOk + tfOk;
     const totalBad = mcqBad + tfBad;
     const totalAns = mcqAns + tfAns;
-    const totalRem = totalQ - totalAns;
     const totalPct = Math.round((totalOk / totalQ) * 100);
+
+    const isMcq = activeTab === "mcq";
+    const isTf = activeTab === "tf";
+    const isProb = activeTab === "problems";
+    const isResult = activeTab === "result";
+
+    const curList = isMcq ? DATA.mcqs : DATA.tfs;
+    const curOk = isMcq ? mcqOk : tfOk;
+    const curBad = isMcq ? mcqBad : tfBad;
+    const curAns = isMcq ? mcqAns : tfAns;
+    const curRem = curList.length - curAns;
 
     const filteredMcqs = DATA.mcqs.filter((item) => {
       const u = state.mcqAnswers[item.num];
@@ -1641,499 +1673,476 @@
       return true;
     });
 
-    appRoot.innerHTML = `
-      <div class="section-head">
-        <div>
-          <div class="sh-kicker">UNIFIED PRACTICE &amp; GRADING HUB • 52 MCQs + 44 T/F + 17 AI-GRADED PROBLEMS</div>
-          <div class="sh-title">Quiz, True/False &amp; Written Problems — All in One Place</div>
-          <div class="ar-only" dir="rtl" style="font-size:12.5px;color:#94A3B8;margin-top:2px;text-align:left;">كل الاختيارات والصح والغلط والمسائل والرسومات وتصحيح الـ AI وإجمالي النتيجة في مكان واحد</div>
-        </div>
-        <div class="sh-en">One Attempt Per Question + AI Written Grader<br>Unified Final Result at the Bottom</div>
-      </div>
-
-      <div class="ch-tabs">
-        <button class="ch-tab active" id="jumpMcqBtn">Part 1: 52 MCQs (${mcqAns}/${DATA.mcqs.length})</button>
-        <button class="ch-tab" id="jumpTfBtn">Part 2: 44 True / False (${tfAns}/${DATA.tfs.length}) ↓</button>
-        <button class="ch-tab" id="jumpProbBtn">Part 3: 17 Problems &amp; 9 Graphs (AI) ↓</button>
-        <button class="ch-tab" id="jumpScoreBtn">Final Result ↓</button>
-      </div>
-
-      <div class="quiz-bar">
-        <div class="quiz-stats">
-          <span class="q-stat ok">✓ Correct: ${totalOk}</span>
-          <span class="q-stat bad">✗ Wrong: ${totalBad}</span>
-          <span class="q-stat rem">Left: ${totalRem}</span>
-        </div>
-        <div class="mm-btn-group">
-          <button class="mm-btn ${state.quizFilter === "all" ? "primary" : ""}" data-qf="all">All (${totalQ})</button>
-          <button class="mm-btn ${state.quizFilter === "unanswered" ? "primary" : ""}" data-qf="unanswered">Unanswered (${totalRem})</button>
-          <button class="mm-btn ${state.quizFilter === "wrong" ? "primary" : ""}" data-qf="wrong">Wrong (${totalBad})</button>
-          <button class="mm-btn" id="resetQuizBtn">Reset All</button>
-        </div>
-      </div>
-
-      <div class="section-head" id="quizMcqSection" style="margin-top:6px;">
-        <div>
-          <div class="sh-kicker">PART 1 OF 3 • MULTIPLE CHOICE</div>
-          <div class="sh-title">Part 1: 52 Multiple Choice Questions (MCQs)</div>
-          <div class="ar-only" dir="rtl" style="font-size:12px;color:#94A3B8;margin-top:2px;text-align:left;">الجزء الأول: 52 سؤال اختيارات من متعدد</div>
-        </div>
-        <div class="sh-en">${mcqOk} / ${DATA.mcqs.length} Correct</div>
-      </div>
-      <div class="q-list" id="quizMcqList"></div>
-
-      <div class="section-head" id="quizTfSection" style="margin-top:26px;">
-        <div>
-          <div class="sh-kicker">PART 2 OF 3 • TRUE OR FALSE</div>
-          <div class="sh-title">Part 2: 44 True / False Questions</div>
-          <div class="ar-only" dir="rtl" style="font-size:12px;color:#94A3B8;margin-top:2px;text-align:left;">الجزء الثاني: 44 سؤال صح وغلط</div>
-        </div>
-        <div class="sh-en">${tfOk} / ${DATA.tfs.length} Correct</div>
-      </div>
-      <div class="q-list" id="quizTfList"></div>
-
-      <div class="section-head" id="quizProbSection" style="margin-top:28px;">
-        <div>
-          <div class="sh-kicker">PART 3 OF 3 • AI-GRADED WRITTEN PROBLEMS &amp; 9 GRAPHS</div>
-          <div class="sh-title">Part 3: 8 Problems (Tables &amp; Elasticity) + 9 Show Graphically</div>
-          <div class="ar-only" dir="rtl" style="font-size:12px;color:#94A3B8;margin-top:2px;text-align:left;">الجزء الثالث: المسائل المقالية والـ 9 رسومات — الحل مخفي لحد ما تحل وتصحح بالـ AI (مع Hint سريع تحت كل مسألة)</div>
-        </div>
-        <button class="btn-secondary" id="toggleProbSolBtn">${state.hideProbSols ? "👁 Show All Model Solutions" : "🔒 Hide Solutions (Exam Mode)"}</button>
-      </div>
-      <div class="ch-body" id="probWrap">${DATA.problemsHtml}</div>
-
-      <div class="final-score-card" id="quizFinalScore"></div>
-
-      <div class="bottom-nav-bar">
-        <button class="btn-secondary" id="quizPrevBtn">← Previous: Formulas &amp; Traps</button>
-        <div class="bottom-nav-actions">
-          <button class="btn-secondary btn-done ${state.completed.quiz ? "is-done" : ""}" id="quizDoneBtn">${state.completed.quiz ? "✓ Completed" : "Mark Complete"}</button>
-          <button class="btn-primary" id="quizNextBtn">Next: Mock Final Exam (60m) →</button>
-        </div>
-      </div>`;
-
-    document.getElementById("jumpMcqBtn").addEventListener("click", () => {
-      document.getElementById("quizMcqSection")?.scrollIntoView({ behavior: "smooth", block: "start" });
-    });
-    document.getElementById("jumpTfBtn").addEventListener("click", () => {
-      document.getElementById("quizTfSection")?.scrollIntoView({ behavior: "smooth", block: "start" });
-    });
-    document.getElementById("jumpProbBtn").addEventListener("click", () => {
-      document.getElementById("quizProbSection")?.scrollIntoView({ behavior: "smooth", block: "start" });
-    });
-    document.getElementById("jumpScoreBtn").addEventListener("click", () => {
-      document.getElementById("quizFinalScore")?.scrollIntoView({ behavior: "smooth", block: "center" });
-    });
-    document.querySelectorAll("[data-qf]").forEach((b) => {
-      b.addEventListener("click", () => { state.quizFilter = b.dataset.qf; saveState(); renderQuiz(false); });
-    });
-    document.getElementById("toggleProbSolBtn").addEventListener("click", () => {
-      state.hideProbSols = !state.hideProbSols;
+    function switchQuizTab(tabName) {
+      state.quizTab = tabName;
+      state.quizFilter = "all";
       saveState();
-      renderQuiz(true);
-    });
-    document.getElementById("quizPrevBtn").addEventListener("click", () => setView("cheatsheet"));
-    document.getElementById("quizDoneBtn").addEventListener("click", (e) => {
-      const nextDone = !state.completed.quiz;
-      state.completed.quiz = nextDone;
-      saveState();
-      updateProgressUI();
-      e.currentTarget.classList.toggle("is-done", nextDone);
-      e.currentTarget.textContent = nextDone ? "✓ Completed" : "Mark Complete";
-      if (nextDone) {
-        e.currentTarget.classList.remove("done-pop");
-        void e.currentTarget.offsetWidth;
-        e.currentTarget.classList.add("done-pop");
-        celebrateSectionComplete("Quiz & Problems Completed!", "عاش! خلّصت بنك الأسئلة والمسائل بالكامل", e.currentTarget);
-      }
-    });
-    document.getElementById("quizNextBtn").addEventListener("click", () => setView("mock"));
-
-    // Attach AI Grader to all 17 Problems & Graphs cards
-    const wrap = document.getElementById("probWrap");
-    const probCards = Array.from(wrap.querySelectorAll(".card.card-ltr, .sg-card"));
-    const probCardIds = [];
-
-    function updateUnifiedFinalCard() {
-      const box = document.getElementById("quizFinalScore");
-      if (!box) return;
-      let aiCount = 0, aiSum = 0, aiMax = 0;
-      probCardIds.forEach((cid) => {
-        const g = state.aiGrades[cid];
-        if (g) {
-          aiCount++;
-          aiSum += g.score;
-          aiMax += g.maxScore;
-        }
-      });
-      const aiPct = aiMax > 0 ? Math.round((aiSum / aiMax) * 100) : 0;
-      const combinedMax = totalQ + probCardIds.length * 10;
-      const combinedScore = totalOk + aiSum;
-      const combinedPct = Math.round((combinedScore / combinedMax) * 100);
-
-      box.innerHTML = `
-        <div class="fsc-head">
-          <div>
-            <div class="fsc-kicker">UNIFIED FINAL RESULT SUMMARY <span class="ar-only" dir="rtl">• إجمالي نتيجتك في الاختيارات والصح والغلط والمسائل</span></div>
-            <div class="fsc-title">Objective: ${totalOk} / ${totalQ} (${totalPct}%) · AI Written: ${aiSum} / ${probCardIds.length * 10}</div>
-            <div class="ar-only" dir="rtl" style="font-size:12px;color:#94A3B8;margin-top:2px;text-align:left;">إجمالي الاختيارات والصح والغلط: ${totalOk}/${totalQ} • تصحيح المسائل بالـ AI: ${aiSum}/${probCardIds.length * 10} (${aiCount} من ${probCardIds.length} تم تصحيحهم)</div>
-          </div>
-          <button class="btn-secondary" id="resetQuizBottomBtn" style="padding:7px 13px;font-size:12px;">↻ Reset All</button>
-        </div>
-        <div class="fsc-grid">
-          <div class="fsc-box">
-            <div class="fsc-lbl">Part 1: 52 MCQs</div>
-            <div class="fsc-val">${mcqOk} <span>/ ${DATA.mcqs.length}</span></div>
-            <div class="fsc-sub">${mcqAns} / ${DATA.mcqs.length} answered</div>
-          </div>
-          <div class="fsc-box">
-            <div class="fsc-lbl">Part 2: 44 True / False</div>
-            <div class="fsc-val">${tfOk} <span>/ ${DATA.tfs.length}</span></div>
-            <div class="fsc-sub">${tfAns} / ${DATA.tfs.length} answered</div>
-          </div>
-          <div class="fsc-box fsc-total">
-            <div class="fsc-lbl">Part 3: 17 AI Problems</div>
-            <div class="fsc-val">${aiSum} <span>/ ${probCardIds.length * 10}</span></div>
-            <div class="fsc-sub">${aiCount} / ${probCardIds.length} graded (${aiPct}%)</div>
-          </div>
-        </div>
-        <div class="fsc-bar"><div class="fsc-bar-fill" style="width:${combinedPct}%;"></div></div>`;
-
-      const resetBottom = document.getElementById("resetQuizBottomBtn");
-      if (resetBottom) resetBottom.addEventListener("click", doResetQuiz);
+      renderQuiz(false);
+      window.scrollTo({ top: 0, behavior: "smooth" });
     }
 
-    const doResetQuiz = () => {
+    function renderBottomBarDock() {
+      const st = getAiProblemStats();
+      let dock = document.getElementById("quizBottomBar");
+      if (!dock) {
+        dock = document.createElement("nav");
+        dock.id = "quizBottomBar";
+        dock.className = "quiz-bottom-bar";
+        dock.setAttribute("aria-label", "Quiz sections navigation");
+        document.body.appendChild(dock);
+      }
+      document.body.classList.add("has-quiz-dock");
+      dock.innerHTML = `
+        <button class="qbb-tab ${activeTab === "mcq" ? "active" : ""}" data-qtab="mcq" type="button">
+          <span class="qbb-ico">A</span>
+          <span class="qbb-lbl">MCQs</span>
+          <span class="qbb-cnt">${mcqAns}/${DATA.mcqs.length}</span>
+        </button>
+        <button class="qbb-tab ${activeTab === "tf" ? "active" : ""}" data-qtab="tf" type="button">
+          <span class="qbb-ico">✓✗</span>
+          <span class="qbb-lbl">True / False</span>
+          <span class="qbb-cnt">${tfAns}/${DATA.tfs.length}</span>
+        </button>
+        <button class="qbb-tab ${activeTab === "problems" ? "active" : ""}" data-qtab="problems" type="button">
+          <span class="qbb-ico">✨</span>
+          <span class="qbb-lbl">Problems</span>
+          <span class="qbb-cnt">${st.count}/${PROB_TOTAL}</span>
+        </button>
+        <button class="qbb-tab ${activeTab === "result" ? "active" : ""}" data-qtab="result" type="button">
+          <span class="qbb-ico">🏆</span>
+          <span class="qbb-lbl">Final Result</span>
+          <span class="qbb-cnt">${totalOk}/${totalQ}</span>
+        </button>`;
+      dock.querySelectorAll("[data-qtab]").forEach((btn) => {
+        btn.addEventListener("click", () => switchQuizTab(btn.dataset.qtab));
+      });
+    }
+
+    const doResetAll = () => {
       state.mcqAnswers = {};
       state.tfAnswers = {};
-      probCardIds.forEach((cid) => { delete state.aiGrades[cid]; delete state.aiDrafts[cid]; });
+      Object.keys(state.aiGrades || {}).forEach((k) => {
+        if (k.startsWith("prob_") || k.startsWith("sg_")) {
+          delete state.aiGrades[k];
+          delete state.aiDrafts[k];
+        }
+      });
       saveState();
       renderQuiz(false);
       window.scrollTo({ top: 0, behavior: "smooth" });
     };
-    document.getElementById("resetQuizBtn").addEventListener("click", doResetQuiz);
 
-    const mcqContainer = document.getElementById("quizMcqList");
-    if (!filteredMcqs.length) {
-      mcqContainer.innerHTML = `<div class="card" style="text-align:center;color:var(--muted);">No MCQ questions match this filter right now.</div>`;
-    } else {
-      filteredMcqs.forEach((item) => {
-        const u = state.mcqAnswers[item.num];
-        const answered = u !== undefined;
-        const isRight = answered && u === item.answer;
-        const card = document.createElement("div");
-        card.className = "quiz-card" + (answered ? (isRight ? " answered-ok" : " answered-bad") : "");
-        const hint = getSpoilerFreeHint(item);
-        const longOpt = item.options.some((o) => o.html.replace(/<[^>]+>/g, "").length > 42);
-        const statusPrefix = answered ? (isRight ? "✓ Correct — " : `✗ You picked ${u} • Correct `) : "";
-        card.innerHTML = `
-          <div class="quiz-head"><span class="q-badge">Q${String(item.num).padStart(2, "0")}</span><span class="q-tag-txt">${escapeHtml(item.tag)}</span></div>
-          <div class="quiz-stem">${item.qHtml}</div>
-          ${item.extraHtml ? `<div class="quiz-extra">${item.extraHtml}</div>` : ""}
-          <div class="opt-grid ${longOpt ? "single-col" : ""}">
-            ${item.options.map((o) => {
-              let cls = "";
-              if (answered) {
-                if (o.letter === u && isRight) cls = "selected-ok";
-                else if (o.letter === u && !isRight) cls = "selected-bad";
-                else if (o.letter === item.answer) cls = "reveal-ok";
-              }
-              return `<button class="opt-btn ${cls}" data-pick="${o.letter}" ${answered ? "disabled" : ""}><span class="opt-circle">${o.letter}</span><span>${o.html}</span></button>`;
-            }).join("")}
+    if (isMcq || isTf) {
+      appRoot.innerHTML = `
+        <div class="section-head">
+          <div>
+            <div class="sh-kicker">${isMcq ? "TAB 1 OF 4 • 52 MULTIPLE CHOICE QUESTIONS" : "TAB 2 OF 4 • 44 TRUE OR FALSE QUESTIONS"}</div>
+            <div class="sh-title">${isMcq ? "Part 1: 52 Multiple Choice Questions (MCQs)" : "Part 2: 44 True / False Questions"}</div>
+            <div class="ar-only" dir="rtl" style="font-size:12.5px;color:#94A3B8;margin-top:2px;text-align:left;">${isMcq ? "الجزء الأول: 52 سؤال اختيارات — محاولة واحدة لكل سؤال + تلميح مختصر" : "الجزء الثاني: 44 سؤال صح وغلط — محاولة واحدة لكل سؤال + تلميح مختصر"}</div>
           </div>
-          ${!answered ? `
-            <button class="peek-btn hint-toggle-btn" type="button">💡 Show Hint</button>
-            <div class="hint-drawer hidden">
-              <div class="hint-en"><strong>Hint:</strong> ${escapeHtml(hint.en)}</div>
-              <div class="ar-line">${escapeHtml(hint.ar)}</div>
-            </div>` : `
-            <div class="exp-drawer">
-              <div class="exp-ans">${statusPrefix}Answer: ${item.answer}</div>
-              <div>${item.expEnHtml}</div>
-              ${item.expArHtml ? `<div class="ar-line">${item.expArHtml}</div>` : ""}
-            </div>`}`;
-
-        card.querySelectorAll("[data-pick]").forEach((btn) => {
-          btn.addEventListener("click", () => {
-            if (state.mcqAnswers[item.num] !== undefined) return;
-            const wasRight = btn.dataset.pick === item.answer;
-            const rect = btn.getBoundingClientRect();
-            state.mcqAnswers[item.num] = btn.dataset.pick;
-            saveState();
-            const nowAnsAll = Object.keys(state.mcqAnswers).length + Object.keys(state.tfAnswers).length;
-            const nowOkAll = DATA.mcqs.filter((m) => state.mcqAnswers[m.num] === m.answer).length + DATA.tfs.filter((t) => state.tfAnswers[t.num] === t.isTrue).length;
-            renderQuiz(true);
-            if (wasRight) {
-              burstConfettiAtRect(rect, { count: 32, spread: 100, speedMin: 4.0, speedMax: 9.2, lift: 1.4 });
-            }
-            if (nowAnsAll === totalQ) {
-              celebrateSectionComplete(`All 96 Questions Finished! Score: ${nowOkAll} / 96`, `عاش! خلصت الـ 96 سؤال بالكامل — نتيجتك: ${nowOkAll} من 96`, null);
-            }
-          });
-        });
-
-        const hintBtn = card.querySelector(".hint-toggle-btn");
-        if (hintBtn) {
-          hintBtn.addEventListener("click", () => {
-            const box = card.querySelector(".hint-drawer");
-            const isHidden = box.classList.toggle("hidden");
-            hintBtn.textContent = isHidden ? "💡 Show Hint" : "💡 Hide Hint";
-          });
-        }
-        mcqContainer.appendChild(card);
-      });
-    }
-
-    const tfContainer = document.getElementById("quizTfList");
-    if (!filteredTfs.length) {
-      tfContainer.innerHTML = `<div class="card" style="text-align:center;color:var(--muted);">No True / False questions match this filter right now.</div>`;
-    } else {
-      filteredTfs.forEach((item) => {
-        const u = state.tfAnswers[item.num];
-        const answered = u !== undefined;
-        const isRight = answered && u === item.isTrue;
-        const card = document.createElement("div");
-        card.className = "quiz-card" + (answered ? (isRight ? " answered-ok" : " answered-bad") : "");
-        const hint = getSpoilerFreeHint(item);
-        const statusPrefix = answered ? (isRight ? "✓ Correct — " : "✗ Incorrect • Correct ") : "";
-        card.innerHTML = `
-          <div class="quiz-head"><span class="q-badge">T/F ${String(item.num).padStart(2, "0")}</span><span class="q-tag-txt">${escapeHtml(item.tag)}</span></div>
-          <div class="quiz-stem">${item.stmtHtml}</div>
-          <div class="tf-btn-row">
-            <button class="tf-btn ${answered ? (u === true ? (isRight ? "selected-ok" : "selected-bad") : (item.isTrue ? "reveal-ok" : "")) : ""}" data-tf="true" ${answered ? "disabled" : ""}>True ✓</button>
-            <button class="tf-btn ${answered ? (u === false ? (isRight ? "selected-ok" : "selected-bad") : (!item.isTrue ? "reveal-ok" : "")) : ""}" data-tf="false" ${answered ? "disabled" : ""}>False ✗</button>
-          </div>
-          ${!answered ? `
-            <button class="peek-btn hint-toggle-btn" type="button">💡 Show Hint</button>
-            <div class="hint-drawer hidden">
-              <div class="hint-en"><strong>Hint:</strong> ${escapeHtml(hint.en)}</div>
-              <div class="ar-line">${escapeHtml(hint.ar)}</div>
-            </div>` : `
-            <div class="exp-drawer">
-              <div class="exp-ans">${statusPrefix}Answer: ${item.isTrue ? "True" : "False"}</div>
-              <div>${item.expEnHtml}</div>
-              ${item.expArHtml ? `<div class="ar-line">${item.expArHtml}</div>` : ""}
-            </div>`}`;
-
-        card.querySelectorAll("[data-tf]").forEach((btn) => {
-          btn.addEventListener("click", () => {
-            if (state.tfAnswers[item.num] !== undefined) return;
-            const pickedVal = btn.dataset.tf === "true";
-            const wasRight = pickedVal === item.isTrue;
-            const rect = btn.getBoundingClientRect();
-            state.tfAnswers[item.num] = pickedVal;
-            saveState();
-            const nowAnsAll = Object.keys(state.mcqAnswers).length + Object.keys(state.tfAnswers).length;
-            const nowOkAll = DATA.mcqs.filter((m) => state.mcqAnswers[m.num] === m.answer).length + DATA.tfs.filter((t) => state.tfAnswers[t.num] === t.isTrue).length;
-            renderQuiz(true);
-            if (wasRight) {
-              burstConfettiAtRect(rect, { count: 32, spread: 100, speedMin: 4.0, speedMax: 9.2, lift: 1.4 });
-            }
-            if (nowAnsAll === totalQ) {
-              celebrateSectionComplete(`All 96 Questions Finished! Score: ${nowOkAll} / 96`, `عاش! خلصت الـ 96 سؤال بالكامل — نتيجتك: ${nowOkAll} من 96`, null);
-            }
-          });
-        });
-
-        const hintBtn = card.querySelector(".hint-toggle-btn");
-        if (hintBtn) {
-          hintBtn.addEventListener("click", () => {
-            const box = card.querySelector(".hint-drawer");
-            const isHidden = box.classList.toggle("hidden");
-            hintBtn.textContent = isHidden ? "💡 Show Hint" : "💡 Hide Hint";
-          });
-        }
-        tfContainer.appendChild(card);
-      });
-    }
-
-    const PROB_PROMPTS = [
-      {
-        q: "(a) Fill in the missing TP, AP, and MP values in the short-run production schedule (L = 0..7). (b) Identify after which worker diminishing marginal returns sets in.",
-        hintEn: "AP = TP ÷ L · MP = ΔTP ÷ ΔL · Diminishing returns begins right after Max MP.",
-        hintAr: "AP = TP ÷ L · MP = ΔTP ÷ ΔL · تناقص الغلة يبدأ مباشرة بعد أقصى MP.",
-      },
-      {
-        q: "Complete the short-run cost schedule for Q = 0..5 given: Q=0 (TVC=0, TC=50); Q=1 (TVC=20, TC=70); Q=2 (TC=100, MC=30); Q=3 (TVC=90, AVC=30, MC=40); Q=4 (TC=190, AFC=12.50, ATC=47.50); Q=5 (TC=290, MC=100).",
-        hintEn: "At Q=0, TC = TFC (same in every row) · TC = TFC + TVC · MC = ΔTC ÷ ΔQ.",
-        hintAr: "عند Q=0 تكون TC=TFC (ثابتة في كل الصفوف) · TC = TFC + TVC · MC = ΔTC ÷ ΔQ.",
-      },
-      {
-        q: "(1) Income +10% ⇒ Qd +22%: find IED & classify. (2) Pizza P drops $5 → $4.50, Qd rises 100 → 120: find Midpoint PED, classify & TR effect. (3) Sony P drops $2000 → $1500, Panasonic Qd falls 2800 → 1900: find Midpoint CPED & relationship.",
-        hintEn: "Ready % ⇒ %ΔQ ÷ %ΔI · Two prices/qtys ⇒ Midpoint (ΔQ/ΔP)×((P₁+P₂)/(Q₁+Q₂)).",
-        hintAr: "نسب جاهزة ← %ΔQ ÷ %ΔI · سعرين وكميتين ← قانون المنتصف.",
-      },
-      {
-        q: "(A) Income rises $3,000 → $5,000: Carrots Qd 15→10, Meat Qd 5→8, Milk Qd 10→11. Compute Midpoint IED & classify each good. (B) State the CPED sign rule for substitutes, complements, and unrelated goods.",
-        hintEn: "IED < 0 Inferior · 0 < IED < 1 Necessity · IED > 1 Luxury · CPED > 0 Substitutes · < 0 Complements.",
-        hintAr: "IED سالبة رديئة · موجبة <1 ضرورية · >1 كمالية · CPED موجبة بدائل · سالبة مكملات.",
-      },
-      {
-        q: "Given Books Market (P: Qd, Qs): $4:(135,26), $5:(104,53), $6:(81,81), $7:(68,98), $8:(53,110), $9:(39,121). (a) Find equilibrium P* & Q*. (b) At P=$5 what occurs & by how much? (c) At P=$8 what occurs?",
-        hintEn: "Equilibrium where Qd = Qs · Below P* ⇒ Shortage (Qd − Qs) · Above P* ⇒ Surplus (Qs − Qd).",
-        hintAr: "التوازن عند Qd = Qs · تحت التوازن عجز (Qd − Qs) · فوقه فائض (Qs − Qd).",
-      },
-      {
-        q: "Classify as Microeconomics or Macroeconomics: (1) Store cuts prices, (2) National unemployment rate, (3) Firm hires workers, (4) Egypt GDP growth, (5) Family buys smaller car due to fuel price, (6) National inflation rate.",
-        hintEn: "Single firm, household, or market = Micro · National GDP, inflation, unemployment = Macro.",
-        hintAr: "شركة أو فرد أو سوق واحد = جزئي (Micro) · تضخم وبطالة وGDP = كلي (Macro).",
-      },
-      {
-        q: "Given Q=0 (TC=100); Q=1 (TVC=40); Q=2 (MC=30); Q=3 (AVC=30); Q=4 (TC=240). Compute TFC, TVC, TC, AFC, AVC, ATC, and MC for all rows.",
-        hintEn: "Start at Q=0 ⇒ TFC = 100 in all rows · Use TVC = AVC × Q and TC_new = TC_old + MC.",
-        hintAr: "ابدأ من Q=0 لتجد TFC=100 في كل الصفوف · TVC = AVC × Q · TC = TFC + TVC.",
-      },
-      {
-        q: "(A) Supply price rises $10 → $14 & Qs rises 50 → 70. Compute Midpoint PES & classify. (B) If demand is Inelastic (|PED| = 0.6), should the seller raise or cut price to boost Total Revenue?",
-        hintEn: "Midpoint PES = (ΔQs/ΔP)×((P₁+P₂)/(Qs₁+Qs₂)) · Inelastic demand ⇒ P & TR move in SAME direction.",
-        hintAr: "قانون المنتصف لمرونة العرض · في الطلب غير المرن يتحرك السعر والإيراد في نفس الاتجاه.",
-      },
-    ];
-
-    let probCounter = 0;
-    probCards.forEach((cardEl, idx) => {
-      const isGraph = cardEl.classList.contains("sg-card");
-      const cid = isGraph ? `sg_${idx}` : `prob_${idx}`;
-      probCardIds.push(cid);
-
-      const titleEl = cardEl.querySelector(".card-title span") || cardEl.querySelector(".q-num");
-      const stemEl = cardEl.querySelector(".q-stem");
-      const titleText = ((titleEl ? titleEl.textContent : `Item ${idx + 1}`) + (stemEl ? " — " + stemEl.textContent : "")).replace(/\s+/g, " ").trim();
-      const fullCardText = cardEl.textContent.replace(/\s+/g, " ").trim();
-      const savedGrade = state.aiGrades[cid];
-      const savedDraft = state.aiDrafts[cid] || "";
-      const shouldHideSolution = state.hideProbSols && !savedGrade;
-
-      let hintEn = "Name which curve(s) shift, shift direction (right/left or binding ceiling/floor), and exact effect on P* & Q*.";
-      let hintAr = "حدد المنحنى الذي ينتقل واتجاه الانتقال (أو السقف/الأرضية) وأثره على سعر وكمية التوازن.";
-
-      // Wrap official model solution so it stays completely hidden until graded (or Show All Solutions)
-      let solWrapper = null;
-      if (isGraph) {
-        solWrapper = cardEl.querySelector(".sg-body");
-        if (solWrapper) {
-          solWrapper.classList.add("sol-content");
-          if (shouldHideSolution) solWrapper.classList.add("hidden");
-        }
-      } else {
-        const meta = PROB_PROMPTS[probCounter] || null;
-        probCounter++;
-        if (meta) {
-          hintEn = meta.hintEn;
-          hintAr = meta.hintAr;
-        }
-        const cardTitleNode = cardEl.querySelector(".card-title");
-        const childrenToWrap = Array.from(cardEl.children).filter((ch) => ch !== cardTitleNode);
-        solWrapper = document.createElement("div");
-        solWrapper.className = "sol-content" + (shouldHideSolution ? " hidden" : "");
-        childrenToWrap.forEach((ch) => solWrapper.appendChild(ch));
-        if (meta) {
-          const promptBox = document.createElement("div");
-          promptBox.className = "prob-clean-prompt";
-          promptBox.innerHTML = `<strong>Question:</strong> ${escapeHtml(meta.q)}`;
-          cardEl.appendChild(promptBox);
-        }
-        cardEl.appendChild(solWrapper);
-      }
-
-      const panel = document.createElement("div");
-      panel.className = "ai-grader-wrap";
-      panel.innerHTML = `
-        <div class="ai-grader-top">
-          <button class="ai-toggle-btn" type="button">
-            <span>✨ ${savedGrade ? "Edit Answer / Re-Grade with AI" : (isGraph ? "Write Your Shift & P*/Q* Comment — Grade with AI" : "Write Your Solution — Grade with AI")}</span>
-            ${savedGrade ? `<span class="ai-mini-pill ${savedGrade.verdict === "correct" ? "ok" : (savedGrade.verdict === "partial" ? "part" : "bad")}">${savedGrade.score}/${savedGrade.maxScore}</span>` : ""}
-          </button>
-          <button class="peek-btn hint-toggle-btn" type="button" style="margin-top:0;">💡 Show Hint</button>
+          <div class="sh-en">One Attempt Per Question<br>Switch Tabs Using the Bottom Bar</div>
         </div>
-        <div class="hint-drawer hidden">
-          <div class="hint-en"><strong>Hint:</strong> ${escapeHtml(hintEn)}</div>
-          <div class="ar-line">${escapeHtml(hintAr)}</div>
-        </div>
-        <div class="ai-grader-body ${savedGrade ? "" : "hidden"}">
-          <textarea class="ai-input" rows="${isGraph ? 3 : 4}" placeholder="${isGraph ? "Write in English only — e.g.: Supply shifts RIGHT (S1 → S2) due to lower input cost. As a result, Equilibrium Price (P*) FALLS and Equilibrium Quantity (Q*) RISES." : "Write your answer in English only (numbers, formula steps, and classification)..."}">${escapeHtml(savedDraft)}</textarea>
-          <div class="ai-btn-row">
-            <button class="btn-primary ai-submit-btn" type="button">✨ Grade with AI (/10)</button>
-            <span class="ai-status-txt"></span>
+
+        <div class="quiz-bar">
+          <div class="quiz-stats">
+            <span class="q-stat ok">✓ Correct: ${curOk}</span>
+            <span class="q-stat bad">✗ Wrong: ${curBad}</span>
+            <span class="q-stat rem">Left: ${curRem}</span>
           </div>
-          <div class="ai-res-slot">${renderAiResultHtml(savedGrade)}</div>
+          <div class="mm-btn-group">
+            <button class="mm-btn ${state.quizFilter === "all" ? "primary" : ""}" data-qf="all">All (${curList.length})</button>
+            <button class="mm-btn ${state.quizFilter === "unanswered" ? "primary" : ""}" data-qf="unanswered">Unanswered (${curRem})</button>
+            <button class="mm-btn ${state.quizFilter === "wrong" ? "primary" : ""}" data-qf="wrong">Wrong (${curBad})</button>
+            <button class="mm-btn" id="resetCurTabBtn">Reset Tab</button>
+          </div>
+        </div>
+
+        <div class="q-list" id="quizTabList"></div>
+
+        <div class="bottom-nav-bar">
+          <button class="btn-secondary" id="qTabPrevBtn">${isMcq ? "← Previous: Formulas & Traps" : "← Back to Part 1: 52 MCQs"}</button>
+          <div class="bottom-nav-actions">
+            <button class="btn-primary" id="qTabNextBtn">${isMcq ? "Next: Part 2 (44 True / False) →" : "Next: Part 3 (17 Problems & Graphs) →"}</button>
+          </div>
         </div>`;
 
-      const toggleBtn = panel.querySelector(".ai-toggle-btn");
-      const hintBtn = panel.querySelector(".hint-toggle-btn");
-      const hintBox = panel.querySelector(".hint-drawer");
-      const bodyEl = panel.querySelector(".ai-grader-body");
-      const inputEl = panel.querySelector(".ai-input");
-      const submitBtn = panel.querySelector(".ai-submit-btn");
-      const statusEl = panel.querySelector(".ai-status-txt");
-      const resSlot = panel.querySelector(".ai-res-slot");
-
-      hintBtn.addEventListener("click", () => {
-        const isHidden = hintBox.classList.toggle("hidden");
-        hintBtn.textContent = isHidden ? "💡 Show Hint" : "💡 Hide Hint";
+      document.querySelectorAll("[data-qf]").forEach((b) => {
+        b.addEventListener("click", () => { state.quizFilter = b.dataset.qf; saveState(); renderQuiz(false); });
       });
-      toggleBtn.addEventListener("click", () => {
-        bodyEl.classList.toggle("hidden");
-        if (!bodyEl.classList.contains("hidden")) inputEl.focus();
-      });
-      inputEl.addEventListener("input", () => {
-        state.aiDrafts[cid] = inputEl.value;
+      document.getElementById("resetCurTabBtn").addEventListener("click", () => {
+        if (isMcq) state.mcqAnswers = {}; else state.tfAnswers = {};
         saveState();
+        renderQuiz(false);
+        window.scrollTo({ top: 0, behavior: "smooth" });
       });
-      submitBtn.addEventListener("click", async () => {
-        const ans = inputEl.value.trim();
-        if (ans.length < 3) {
-          statusEl.textContent = "Write your answer in English first.";
-          statusEl.style.color = "var(--coral)";
-          return;
-        }
-        if (/[\u0600-\u06FF]/.test(ans)) {
-          statusEl.innerHTML = 'Please write your answer in <strong>English only</strong> (the exam is in English). <span class="ar-only" dir="rtl">— اكتب إجابتك بالإنجليزي فقط لأن الامتحان بالإنجليزي.</span>';
-          statusEl.style.color = "var(--amber)";
-          return;
-        }
-        submitBtn.disabled = true;
-        submitBtn.textContent = "⏳ Grading with AI...";
-        statusEl.textContent = "";
-        try {
-          const result = await requestAIGrade({
-            title: titleText.slice(0, 260),
-            question: titleText.slice(0, 1200),
-            modelAnswer: fullCardText.slice(0, 2800),
-            studentAnswer: ans,
-            maxScore: 10,
-          });
-          state.aiGrades[cid] = result;
-          state.aiDrafts[cid] = ans;
-          saveState();
-          resSlot.innerHTML = renderAiResultHtml(result);
-          updateUnifiedFinalCard();
-          if (solWrapper) solWrapper.classList.remove("hidden");
-          if (result.score >= 8) {
-            burstConfettiAtRect(submitBtn.getBoundingClientRect(), { count: 36, spread: 105, speedMin: 4.2, speedMax: 9.8, lift: 1.5 });
+      document.getElementById("qTabPrevBtn").addEventListener("click", () => {
+        if (isMcq) setView("cheatsheet"); else switchQuizTab("mcq");
+      });
+      document.getElementById("qTabNextBtn").addEventListener("click", () => {
+        switchQuizTab(isMcq ? "tf" : "problems");
+      });
+
+      const container = document.getElementById("quizTabList");
+      const activeItems = isMcq ? filteredMcqs : filteredTfs;
+      if (!activeItems.length) {
+        container.innerHTML = `<div class="card" style="text-align:center;color:var(--muted);">No questions match this filter right now.</div>`;
+      } else {
+        activeItems.forEach((item) => {
+          const u = isMcq ? state.mcqAnswers[item.num] : state.tfAnswers[item.num];
+          const answered = u !== undefined;
+          const isRight = answered && (isMcq ? u === item.answer : u === item.isTrue);
+          const card = document.createElement("div");
+          card.className = "quiz-card" + (answered ? (isRight ? " answered-ok" : " answered-bad") : "");
+          const hint = getSpoilerFreeHint(item);
+
+          if (isMcq) {
+            const longOpt = item.options.some((o) => o.html.replace(/<[^>]+>/g, "").length > 42);
+            const statusPrefix = answered ? (isRight ? "✓ Correct — " : `✗ You picked ${u} • Correct `) : "";
+            card.innerHTML = `
+              <div class="quiz-head"><span class="q-badge">Q${String(item.num).padStart(2, "0")}</span><span class="q-tag-txt">${escapeHtml(item.tag)}</span></div>
+              <div class="quiz-stem">${item.qHtml}</div>
+              ${item.extraHtml ? `<div class="quiz-extra">${item.extraHtml}</div>` : ""}
+              <div class="opt-grid ${longOpt ? "single-col" : ""}">
+                ${item.options.map((o) => {
+                  let cls = "";
+                  if (answered) {
+                    if (o.letter === u && isRight) cls = "selected-ok";
+                    else if (o.letter === u && !isRight) cls = "selected-bad";
+                    else if (o.letter === item.answer) cls = "reveal-ok";
+                  }
+                  return `<button class="opt-btn ${cls}" data-pick="${o.letter}" ${answered ? "disabled" : ""}><span class="opt-circle">${o.letter}</span><span>${o.html}</span></button>`;
+                }).join("")}
+              </div>
+              ${!answered ? `
+                <button class="peek-btn hint-toggle-btn" type="button">💡 Show Hint</button>
+                <div class="hint-drawer hidden">
+                  <div class="hint-en"><strong>Hint:</strong> ${escapeHtml(hint.en)}</div>
+                  <div class="ar-line">${escapeHtml(hint.ar)}</div>
+                </div>` : `
+                <div class="exp-drawer">
+                  <div class="exp-ans">${statusPrefix}Answer: ${item.answer}</div>
+                  <div>${item.expEnHtml}</div>
+                  ${item.expArHtml ? `<div class="ar-line">${item.expArHtml}</div>` : ""}
+                </div>`}`;
+
+            card.querySelectorAll("[data-pick]").forEach((btn) => {
+              btn.addEventListener("click", () => {
+                if (state.mcqAnswers[item.num] !== undefined) return;
+                const wasRight = btn.dataset.pick === item.answer;
+                const rect = btn.getBoundingClientRect();
+                state.mcqAnswers[item.num] = btn.dataset.pick;
+                saveState();
+                const nowMcqAns = Object.keys(state.mcqAnswers).length;
+                const nowMcqOk = DATA.mcqs.filter((m) => state.mcqAnswers[m.num] === m.answer).length;
+                renderQuiz(true);
+                if (wasRight) burstConfettiAtRect(rect, { count: 32, spread: 100, speedMin: 4.0, speedMax: 9.2, lift: 1.4 });
+                if (nowMcqAns === DATA.mcqs.length) {
+                  celebrateSectionComplete(`All 52 MCQs Done! Score: ${nowMcqOk} / 52`, `عاش! خلصت الاختيارات — نتيجتك ${nowMcqOk} من 52`, null);
+                }
+              });
+            });
+          } else {
+            const statusPrefix = answered ? (isRight ? "✓ Correct — " : "✗ Incorrect • Correct ") : "";
+            card.innerHTML = `
+              <div class="quiz-head"><span class="q-badge">T/F ${String(item.num).padStart(2, "0")}</span><span class="q-tag-txt">${escapeHtml(item.tag)}</span></div>
+              <div class="quiz-stem">${item.stmtHtml}</div>
+              <div class="tf-btn-row">
+                <button class="tf-btn ${answered ? (u === true ? (isRight ? "selected-ok" : "selected-bad") : (item.isTrue ? "reveal-ok" : "")) : ""}" data-tf="true" ${answered ? "disabled" : ""}>True ✓</button>
+                <button class="tf-btn ${answered ? (u === false ? (isRight ? "selected-ok" : "selected-bad") : (!item.isTrue ? "reveal-ok" : "")) : ""}" data-tf="false" ${answered ? "disabled" : ""}>False ✗</button>
+              </div>
+              ${!answered ? `
+                <button class="peek-btn hint-toggle-btn" type="button">💡 Show Hint</button>
+                <div class="hint-drawer hidden">
+                  <div class="hint-en"><strong>Hint:</strong> ${escapeHtml(hint.en)}</div>
+                  <div class="ar-line">${escapeHtml(hint.ar)}</div>
+                </div>` : `
+                <div class="exp-drawer">
+                  <div class="exp-ans">${statusPrefix}Answer: ${item.isTrue ? "True" : "False"}</div>
+                  <div>${item.expEnHtml}</div>
+                  ${item.expArHtml ? `<div class="ar-line">${item.expArHtml}</div>` : ""}
+                </div>`}`;
+
+            card.querySelectorAll("[data-tf]").forEach((btn) => {
+              btn.addEventListener("click", () => {
+                if (state.tfAnswers[item.num] !== undefined) return;
+                const pickedVal = btn.dataset.tf === "true";
+                const wasRight = pickedVal === item.isTrue;
+                const rect = btn.getBoundingClientRect();
+                state.tfAnswers[item.num] = pickedVal;
+                saveState();
+                const nowTfAns = Object.keys(state.tfAnswers).length;
+                const nowTfOk = DATA.tfs.filter((t) => state.tfAnswers[t.num] === t.isTrue).length;
+                renderQuiz(true);
+                if (wasRight) burstConfettiAtRect(rect, { count: 32, spread: 100, speedMin: 4.0, speedMax: 9.2, lift: 1.4 });
+                if (nowTfAns === DATA.tfs.length) {
+                  celebrateSectionComplete(`All 44 T/F Done! Score: ${nowTfOk} / 44`, `عاش! خلصت الصح والغلط — نتيجتك ${nowTfOk} من 44`, null);
+                }
+              });
+            });
           }
-        } catch (err) {
-          statusEl.textContent = err.message || "Could not grade right now.";
-          statusEl.style.color = "var(--coral)";
-        } finally {
-          submitBtn.disabled = false;
-          submitBtn.textContent = "✨ Grade with AI (/10)";
+
+          const hintBtn = card.querySelector(".hint-toggle-btn");
+          if (hintBtn) {
+            hintBtn.addEventListener("click", () => {
+              const box = card.querySelector(".hint-drawer");
+              const isHidden = box.classList.toggle("hidden");
+              hintBtn.textContent = isHidden ? "💡 Show Hint" : "💡 Hide Hint";
+            });
+          }
+          container.appendChild(card);
+        });
+      }
+    } else if (isProb) {
+      appRoot.innerHTML = `
+        <div class="section-head">
+          <div>
+            <div class="sh-kicker">TAB 3 OF 4 • AI-GRADED WRITTEN PROBLEMS &amp; 9 GRAPHS</div>
+            <div class="sh-title">Part 3: 8 Problems (Tables &amp; Elasticity) + 9 Show Graphically</div>
+            <div class="ar-only" dir="rtl" style="font-size:12.5px;color:#94A3B8;margin-top:2px;text-align:left;">اكتب إجابتك بالإنجليزي فقط تحت أي مسألة أو رسمة وخلي الـ AI يصححها ويكشف الحل النموذجي</div>
+          </div>
+          <button class="btn-secondary" id="toggleProbSolBtn">${state.hideProbSols ? "👁 Show All Model Solutions" : "🔒 Hide Solutions (Exam Mode)"}</button>
+        </div>
+
+        <div class="ch-body" id="probWrap">${DATA.problemsHtml}</div>
+
+        <div class="bottom-nav-bar">
+          <button class="btn-secondary" id="probTabPrevBtn">← Back to Part 2: True / False</button>
+          <div class="bottom-nav-actions">
+            <button class="btn-primary" id="probTabNextBtn">View Final Result (Tab 4) →</button>
+          </div>
+        </div>`;
+
+      document.getElementById("toggleProbSolBtn").addEventListener("click", () => {
+        state.hideProbSols = !state.hideProbSols;
+        saveState();
+        renderQuiz(true);
+      });
+      document.getElementById("probTabPrevBtn").addEventListener("click", () => switchQuizTab("tf"));
+      document.getElementById("probTabNextBtn").addEventListener("click", () => switchQuizTab("result"));
+
+      const wrap = document.getElementById("probWrap");
+      const probCards = Array.from(wrap.querySelectorAll(".card.card-ltr, .sg-card"));
+      const PROB_PROMPTS = [
+        { q: "(a) Fill in the missing TP, AP, and MP values in the short-run production schedule (L = 0..7). (b) Identify after which worker diminishing marginal returns sets in.", hintEn: "AP = TP ÷ L · MP = ΔTP ÷ ΔL · Diminishing returns begins right after Max MP.", hintAr: "AP = TP ÷ L · MP = ΔTP ÷ ΔL · تناقص الغلة يبدأ مباشرة بعد أقصى MP." },
+        { q: "Complete the short-run cost schedule for Q = 0..5 given: Q=0 (TVC=0, TC=50); Q=1 (TVC=20, TC=70); Q=2 (TC=100, MC=30); Q=3 (TVC=90, AVC=30, MC=40); Q=4 (TC=190, AFC=12.50, ATC=47.50); Q=5 (TC=290, MC=100).", hintEn: "At Q=0, TC = TFC (same in every row) · TC = TFC + TVC · MC = ΔTC ÷ ΔQ.", hintAr: "عند Q=0 تكون TC=TFC (ثابتة في كل الصفوف) · TC = TFC + TVC · MC = ΔTC ÷ ΔQ." },
+        { q: "(1) Income +10% ⇒ Qd +22%: find IED & classify. (2) Pizza P drops $5 → $4.50, Qd rises 100 → 120: find Midpoint PED, classify & TR effect. (3) Sony P drops $2000 → $1500, Panasonic Qd falls 2800 → 1900: find Midpoint CPED & relationship.", hintEn: "Ready % ⇒ %ΔQ ÷ %ΔI · Two prices/qtys ⇒ Midpoint (ΔQ/ΔP)×((P₁+P₂)/(Q₁+Q₂)).", hintAr: "نسب جاهزة ← %ΔQ ÷ %ΔI · سعرين وكميتين ← قانون المنتصف." },
+        { q: "(A) Income rises $3,000 → $5,000: Carrots Qd 15→10, Meat Qd 5→8, Milk Qd 10→11. Compute Midpoint IED & classify each good. (B) State the CPED sign rule for substitutes, complements, and unrelated goods.", hintEn: "IED < 0 Inferior · 0 < IED < 1 Necessity · IED > 1 Luxury · CPED > 0 Substitutes · < 0 Complements.", hintAr: "IED سالبة رديئة · موجبة <1 ضرورية · >1 كمالية · CPED موجبة بدائل · سالبة مكملات." },
+        { q: "Given Books Market (P: Qd, Qs): $4:(135,26), $5:(104,53), $6:(81,81), $7:(68,98), $8:(53,110), $9:(39,121). (a) Find equilibrium P* & Q*. (b) At P=$5 what occurs & by how much? (c) At P=$8 what occurs?", hintEn: "Equilibrium where Qd = Qs · Below P* ⇒ Shortage (Qd − Qs) · Above P* ⇒ Surplus (Qs − Qd).", hintAr: "التوازن عند Qd = Qs · تحت التوازن عجز (Qd − Qs) · فوقه فائض (Qs − Qd)." },
+        { q: "Classify as Microeconomics or Macroeconomics: (1) Store cuts prices, (2) National unemployment rate, (3) Firm hires workers, (4) Egypt GDP growth, (5) Family buys smaller car due to fuel price, (6) National inflation rate.", hintEn: "Single firm, household, or market = Micro · National GDP, inflation, unemployment = Macro.", hintAr: "شركة أو فرد أو سوق واحد = جزئي (Micro) · تضخم وبطالة وGDP = كلي (Macro)." },
+        { q: "Given Q=0 (TC=100); Q=1 (TVC=40); Q=2 (MC=30); Q=3 (AVC=30); Q=4 (TC=240). Compute TFC, TVC, TC, AFC, AVC, ATC, and MC for all rows.", hintEn: "Start at Q=0 ⇒ TFC = 100 in all rows · Use TVC = AVC × Q and TC_new = TC_old + MC.", hintAr: "ابدأ من Q=0 لتجد TFC=100 في كل الصفوف · TVC = AVC × Q · TC = TFC + TVC." },
+        { q: "(A) Supply price rises $10 → $14 & Qs rises 50 → 70. Compute Midpoint PES & classify. (B) If demand is Inelastic (|PED| = 0.6), should the seller raise or cut price to boost Total Revenue?", hintEn: "Midpoint PES = (ΔQs/ΔP)×((P₁+P₂)/(Qs₁+Qs₂)) · Inelastic demand ⇒ P & TR move in SAME direction.", hintAr: "قانون المنتصف لمرونة العرض · في الطلب غير المرن يتحرك السعر والإيراد في نفس الاتجاه." },
+      ];
+
+      let probCounter = 0;
+      probCards.forEach((cardEl, idx) => {
+        const isGraph = cardEl.classList.contains("sg-card");
+        const cid = isGraph ? `sg_${idx}` : `prob_${idx}`;
+        const titleEl = cardEl.querySelector(".card-title span") || cardEl.querySelector(".q-num");
+        const stemEl = cardEl.querySelector(".q-stem");
+        const titleText = ((titleEl ? titleEl.textContent : `Item ${idx + 1}`) + (stemEl ? " — " + stemEl.textContent : "")).replace(/\s+/g, " ").trim();
+        const fullCardText = cardEl.textContent.replace(/\s+/g, " ").trim();
+        const savedGrade = state.aiGrades[cid];
+        const savedDraft = state.aiDrafts[cid] || "";
+        const shouldHideSolution = state.hideProbSols && !savedGrade;
+
+        let hintEn = "Name which curve(s) shift, shift direction (right/left or binding ceiling/floor), and exact effect on P* & Q*.";
+        let hintAr = "حدد المنحنى الذي ينتقل واتجاه الانتقال (أو السقف/الأرضية) وأثره على سعر وكمية التوازن.";
+
+        let solWrapper = null;
+        if (isGraph) {
+          solWrapper = cardEl.querySelector(".sg-body");
+          if (solWrapper) {
+            solWrapper.classList.add("sol-content");
+            if (shouldHideSolution) solWrapper.classList.add("hidden");
+          }
+        } else {
+          const meta = PROB_PROMPTS[probCounter] || null;
+          probCounter++;
+          if (meta) { hintEn = meta.hintEn; hintAr = meta.hintAr; }
+          const cardTitleNode = cardEl.querySelector(".card-title");
+          const childrenToWrap = Array.from(cardEl.children).filter((ch) => ch !== cardTitleNode);
+          solWrapper = document.createElement("div");
+          solWrapper.className = "sol-content" + (shouldHideSolution ? " hidden" : "");
+          childrenToWrap.forEach((ch) => solWrapper.appendChild(ch));
+          if (meta) {
+            const promptBox = document.createElement("div");
+            promptBox.className = "prob-clean-prompt";
+            promptBox.innerHTML = `<strong>Question:</strong> ${escapeHtml(meta.q)}`;
+            cardEl.appendChild(promptBox);
+          }
+          cardEl.appendChild(solWrapper);
+        }
+
+        const panel = document.createElement("div");
+        panel.className = "ai-grader-wrap";
+        panel.innerHTML = `
+          <div class="ai-grader-top">
+            <button class="ai-toggle-btn" type="button">
+              <span>✨ ${savedGrade ? "Edit Answer / Re-Grade with AI" : (isGraph ? "Write Your Shift & P*/Q* Comment — Grade with AI" : "Write Your Solution — Grade with AI")}</span>
+              ${savedGrade ? `<span class="ai-mini-pill ${savedGrade.verdict === "correct" ? "ok" : (savedGrade.verdict === "partial" ? "part" : "bad")}">${savedGrade.score}/${savedGrade.maxScore}</span>` : ""}
+            </button>
+            <button class="peek-btn hint-toggle-btn" type="button" style="margin-top:0;">💡 Show Hint</button>
+          </div>
+          <div class="hint-drawer hidden">
+            <div class="hint-en"><strong>Hint:</strong> ${escapeHtml(hintEn)}</div>
+            <div class="ar-line">${escapeHtml(hintAr)}</div>
+          </div>
+          <div class="ai-grader-body ${savedGrade ? "" : "hidden"}">
+            <textarea class="ai-input" rows="${isGraph ? 3 : 4}" placeholder="${isGraph ? "Write in English only — e.g.: Supply shifts RIGHT (S1 → S2) due to lower input cost. As a result, Equilibrium Price (P*) FALLS and Equilibrium Quantity (Q*) RISES." : "Write your answer in English only (numbers, formula steps, and classification)..."}">${escapeHtml(savedDraft)}</textarea>
+            <div class="ai-btn-row">
+              <button class="btn-primary ai-submit-btn" type="button">✨ Grade with AI (/10)</button>
+              <span class="ai-status-txt"></span>
+            </div>
+            <div class="ai-res-slot">${renderAiResultHtml(savedGrade)}</div>
+          </div>`;
+
+        const toggleBtn = panel.querySelector(".ai-toggle-btn");
+        const hintBtn = panel.querySelector(".hint-toggle-btn");
+        const hintBox = panel.querySelector(".hint-drawer");
+        const bodyEl = panel.querySelector(".ai-grader-body");
+        const inputEl = panel.querySelector(".ai-input");
+        const submitBtn = panel.querySelector(".ai-submit-btn");
+        const statusEl = panel.querySelector(".ai-status-txt");
+        const resSlot = panel.querySelector(".ai-res-slot");
+
+        hintBtn.addEventListener("click", () => {
+          const isHidden = hintBox.classList.toggle("hidden");
+          hintBtn.textContent = isHidden ? "💡 Show Hint" : "💡 Hide Hint";
+        });
+        toggleBtn.addEventListener("click", () => {
+          bodyEl.classList.toggle("hidden");
+          if (!bodyEl.classList.contains("hidden")) inputEl.focus();
+        });
+        inputEl.addEventListener("input", () => {
+          state.aiDrafts[cid] = inputEl.value;
+          saveState();
+        });
+        submitBtn.addEventListener("click", async () => {
+          const ans = inputEl.value.trim();
+          if (ans.length < 3) {
+            statusEl.textContent = "Write your answer in English first.";
+            statusEl.style.color = "var(--coral)";
+            return;
+          }
+          if (/[\u0600-\u06FF]/.test(ans)) {
+            statusEl.innerHTML = 'Please write your answer in <strong>English only</strong> (the exam is in English). <span class="ar-only" dir="rtl">— اكتب إجابتك بالإنجليزي فقط لأن الامتحان بالإنجليزي.</span>';
+            statusEl.style.color = "var(--amber)";
+            return;
+          }
+          submitBtn.disabled = true;
+          submitBtn.textContent = "⏳ Grading with AI...";
+          statusEl.textContent = "";
+          try {
+            const result = await requestAIGrade({
+              title: titleText.slice(0, 260),
+              question: titleText.slice(0, 1200),
+              modelAnswer: fullCardText.slice(0, 2800),
+              studentAnswer: ans,
+              maxScore: 10,
+            });
+            state.aiGrades[cid] = result;
+            state.aiDrafts[cid] = ans;
+            saveState();
+            resSlot.innerHTML = renderAiResultHtml(result);
+            renderBottomBarDock();
+            if (solWrapper) solWrapper.classList.remove("hidden");
+            if (result.score >= 8) {
+              burstConfettiAtRect(submitBtn.getBoundingClientRect(), { count: 36, spread: 105, speedMin: 4.2, speedMax: 9.8, lift: 1.5 });
+            }
+          } catch (err) {
+            statusEl.textContent = err.message || "Could not grade right now.";
+            statusEl.style.color = "var(--coral)";
+          } finally {
+            submitBtn.disabled = false;
+            submitBtn.textContent = "✨ Grade with AI (/10)";
+          }
+        });
+
+        cardEl.appendChild(panel);
+      });
+    } else if (isResult) {
+      const aiPct = aiStats.gradedMax > 0 ? Math.round((aiStats.sum / aiStats.gradedMax) * 100) : 0;
+      const combinedMax = totalQ + aiStats.totalMax;
+      const combinedScore = totalOk + aiStats.sum;
+      const combinedPct = Math.round((combinedScore / combinedMax) * 100);
+      const mcqPct = Math.round((mcqOk / DATA.mcqs.length) * 100);
+      const tfPct = Math.round((tfOk / DATA.tfs.length) * 100);
+
+      appRoot.innerHTML = `
+        <div class="section-head">
+          <div>
+            <div class="sh-kicker">TAB 4 OF 4 • UNIFIED FINAL RESULT DASHBOARD</div>
+            <div class="sh-title">Final Score Summary — MCQs, True/False &amp; AI Problems</div>
+            <div class="ar-only" dir="rtl" style="font-size:12.5px;color:#94A3B8;margin-top:2px;text-align:left;">إجمالي نتيجتك الكاملة في الاختيارات والصح والغلط والمسائل المصحّحة بالذكاء الاصطناعي</div>
+          </div>
+          <button class="btn-secondary" id="resetAllResBtn">↻ Reset All Attempts</button>
+        </div>
+
+        <div class="final-score-card" id="quizFinalScore" style="margin-top:0;">
+          <div class="fsc-head">
+            <div>
+              <div class="fsc-kicker">OVERALL PERFORMANCE <span class="ar-only" dir="rtl">• التقييم الإجمالي</span></div>
+              <div class="fsc-title">Objective: ${totalOk} / ${totalQ} (${totalPct}%) · AI Written: ${aiStats.sum} / ${aiStats.totalMax}</div>
+              <div class="ar-only" dir="rtl" style="font-size:12px;color:#94A3B8;margin-top:2px;text-align:left;">تم حل ${totalAns} من ${totalQ} سؤال موضوعي + تصحيح ${aiStats.count} من ${PROB_TOTAL} مسألة ورسمة بالـ AI</div>
+            </div>
+          </div>
+          <div class="fsc-grid">
+            <div class="fsc-box fsc-clickable" id="resGoMcq">
+              <div class="fsc-lbl">Tab 1: 52 MCQs</div>
+              <div class="fsc-val">${mcqOk} <span>/ ${DATA.mcqs.length}</span></div>
+              <div class="fsc-sub">${mcqAns}/${DATA.mcqs.length} answered · ${mcqPct}%</div>
+            </div>
+            <div class="fsc-box fsc-clickable" id="resGoTf">
+              <div class="fsc-lbl">Tab 2: 44 True / False</div>
+              <div class="fsc-val">${tfOk} <span>/ ${DATA.tfs.length}</span></div>
+              <div class="fsc-sub">${tfAns}/${DATA.tfs.length} answered · ${tfPct}%</div>
+            </div>
+            <div class="fsc-box fsc-total fsc-clickable" id="resGoProb">
+              <div class="fsc-lbl">Tab 3: 17 AI Problems</div>
+              <div class="fsc-val">${aiStats.sum} <span>/ ${aiStats.totalMax}</span></div>
+              <div class="fsc-sub">${aiStats.count}/${PROB_TOTAL} graded${aiStats.count ? ` · ${aiPct}% avg` : ""}</div>
+            </div>
+          </div>
+          <div class="fsc-bar"><div class="fsc-bar-fill" style="width:${combinedPct}%;"></div></div>
+          <div style="display:flex;justify-content:space-between;margin-top:8px;font-size:12px;color:var(--muted);">
+            <span>Wrong objective answers to review: <strong style="color:var(--coral);">${totalBad}</strong></span>
+            <span>Combined mastery: <strong style="color:var(--sage);">${combinedPct}%</strong></span>
+          </div>
+        </div>
+
+        <div class="bottom-nav-bar">
+          <button class="btn-secondary" id="resPrevBtn">← Back to Part 3: Problems</button>
+          <div class="bottom-nav-actions">
+            <button class="btn-secondary btn-done ${state.completed.quiz ? "is-done" : ""}" id="quizDoneBtn">${state.completed.quiz ? "✓ Completed" : "Mark Complete"}</button>
+            <button class="btn-primary" id="quizNextBtn">Next: Mock Final Exam (60m) →</button>
+          </div>
+        </div>`;
+
+      document.getElementById("resetAllResBtn").addEventListener("click", doResetAll);
+      document.getElementById("resGoMcq").addEventListener("click", () => switchQuizTab("mcq"));
+      document.getElementById("resGoTf").addEventListener("click", () => switchQuizTab("tf"));
+      document.getElementById("resGoProb").addEventListener("click", () => switchQuizTab("problems"));
+      document.getElementById("resPrevBtn").addEventListener("click", () => switchQuizTab("problems"));
+      document.getElementById("quizDoneBtn").addEventListener("click", (e) => {
+        const nextDone = !state.completed.quiz;
+        state.completed.quiz = nextDone;
+        saveState();
+        updateProgressUI();
+        e.currentTarget.classList.toggle("is-done", nextDone);
+        e.currentTarget.textContent = nextDone ? "✓ Completed" : "Mark Complete";
+        if (nextDone) {
+          e.currentTarget.classList.remove("done-pop");
+          void e.currentTarget.offsetWidth;
+          e.currentTarget.classList.add("done-pop");
+          celebrateSectionComplete("Quiz & Problems Completed!", "عاش! خلّصت بنك الأسئلة والمسائل بالكامل", e.currentTarget);
         }
       });
+      document.getElementById("quizNextBtn").addEventListener("click", () => setView("mock"));
+    }
 
-      cardEl.appendChild(panel);
-    });
-
-    updateUnifiedFinalCard();
-
+    renderBottomBarDock();
     if (prevScrollY !== null) {
       window.scrollTo({ top: prevScrollY, behavior: "instant" });
-    } else if (state.quizTab === "tf") {
-      state.quizTab = "mcq";
-      setTimeout(() => document.getElementById("quizTfSection")?.scrollIntoView({ behavior: "smooth", block: "start" }), 60);
-    } else if (state.quizTab === "problems") {
-      state.quizTab = "mcq";
-      setTimeout(() => document.getElementById("quizProbSection")?.scrollIntoView({ behavior: "smooth", block: "start" }), 60);
     }
   }
 
@@ -2501,6 +2510,7 @@
       state.quizTab = "problems";
       document.querySelectorAll("[data-view]").forEach((btn) => btn.classList.toggle("active", btn.dataset.view === "quiz"));
     }
+    if (state.view !== "quiz") removeQuizBottomBar();
     if (state.view === "overview") renderOverview();
     else if (state.view === "chapters") renderChapters();
     else if (state.view === "mindmaps") renderMindMaps();
