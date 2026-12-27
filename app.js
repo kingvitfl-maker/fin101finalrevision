@@ -2702,6 +2702,32 @@
     triggerViewAnim();
   }
 
+  async function trackVisitAndCheckBlock() {
+    try {
+      const res = await fetch("/api/track", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ page: location.pathname + (location.hash || "") }),
+      });
+      if (res.status === 403) {
+        const data = await res.json().catch(() => ({}));
+        const dock = document.getElementById("quizBottomBar");
+        if (dock) dock.remove();
+        document.body.innerHTML = `
+          <div style="min-height:100vh;display:flex;align-items:center;justify-content:center;padding:24px;background:#0F0F0F;color:#E2E8F0;font-family:'Readex Pro',sans-serif;text-align:center;">
+            <div style="max-width:440px;padding:28px 24px;border-radius:18px;background:#15171D;border:1px solid rgba(248,113,113,0.4);box-shadow:0 24px 60px rgba(0,0,0,0.6);">
+              <div style="font-size:38px;margin-bottom:10px;">🚫</div>
+              <h1 style="font-size:20px;color:#FFFFFF;margin-bottom:8px;">Access Restricted (403)</h1>
+              <p style="font-size:13.5px;color:#94A3B8;line-height:1.6;margin-bottom:12px;">${escapeHtml(data.reason || "Your IP address has been blocked by the site administrator.")}</p>
+              ${data.ip ? `<div style="display:inline-block;padding:4px 12px;border-radius:999px;background:rgba(248,113,113,0.14);color:#FCA5A5;font-family:monospace;font-size:12px;">IP: ${escapeHtml(data.ip)}</div>` : ""}
+            </div>
+          </div>`;
+      }
+    } catch {
+      // Ignore network errors so offline study still works
+    }
+  }
+
   syncArabicToggle();
   syncSidebarState();
   updateProgressUI();
@@ -2710,4 +2736,5 @@
   const initialView = validViews.includes(hashView) ? hashView : state.view;
   setView(initialView);
   maybeShowLangModal();
+  trackVisitAndCheckBlock();
 })();
