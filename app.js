@@ -43,6 +43,10 @@
         merged.hideAr = true;
         merged.langPromptSeen = false;
       }
+      if (parsed.hideProbSolsV2 === undefined) {
+        merged.hideProbSols = true;
+        merged.hideProbSolsV2 = true;
+      }
       return merged;
     } catch {
       return { ...defaultState };
