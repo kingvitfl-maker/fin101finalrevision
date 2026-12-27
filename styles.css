@@ -1625,11 +1625,3 @@ table.cheat-table td.num-cell { color: var(--accent-light); font-weight: 700; ba
   .fsc-grid { grid-template-columns: 1fr; }
   .final-score-card { padding: 14px 14px; }
 }
-
-@media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after {
-    animation-duration: 0.01ms !important;
-    animation-iteration-count: 1 !important;
-    transition-duration: 0.01ms !important;
-  }
-}

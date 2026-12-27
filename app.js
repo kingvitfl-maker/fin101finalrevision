@@ -222,7 +222,6 @@
   }
 
   function spawnConfettiBurst(originX, originY, opts = {}) {
-    if (window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
     ensureConfettiCanvas();
     const count = opts.count || 34;
     const spread = (opts.spread || 85) * (Math.PI / 180);
