@@ -1525,6 +1525,107 @@ table.cheat-table td.num-cell { color: var(--accent-light); font-weight: 700; ba
   text-align: left;
 }
 
+/* === LOCKED QUIZ OPTIONS & FINAL SCORE SUMMARY CARD === */
+.opt-btn:disabled,
+.tf-btn:disabled {
+  cursor: default;
+}
+.opt-btn:disabled:not(.selected-ok):not(.selected-bad):not(.reveal-ok):not(.picked-locked),
+.tf-btn:disabled:not(.selected-ok):not(.selected-bad):not(.reveal-ok):not(.picked-locked) {
+  opacity: 0.52;
+}
+.opt-btn.picked-locked,
+.tf-btn.picked-locked {
+  background: rgba(96, 165, 250, 0.14);
+  border-color: rgba(96, 165, 250, 0.48);
+  color: var(--text-strong);
+}
+.final-score-card {
+  margin-top: 18px;
+  background: #141822;
+  border: 1px solid rgba(96, 165, 250, 0.34);
+  border-top: 2.5px solid var(--accent);
+  border-radius: 14px;
+  padding: 18px 20px;
+}
+.fsc-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-bottom: 14px;
+}
+.fsc-kicker {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--accent-light);
+  letter-spacing: 0.4px;
+}
+.fsc-title {
+  font-size: 17px;
+  font-weight: 700;
+  color: var(--text-strong);
+  margin-top: 2px;
+}
+.fsc-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 10px;
+}
+.fsc-box {
+  background: #101218;
+  border: 1px solid var(--border);
+  border-radius: 11px;
+  padding: 12px 14px;
+  text-align: center;
+}
+.fsc-box.fsc-total {
+  background: rgba(96, 165, 250, 0.09);
+  border-color: rgba(96, 165, 250, 0.36);
+}
+.fsc-lbl {
+  font-size: 11.5px;
+  color: var(--muted);
+  font-weight: 500;
+}
+.fsc-val {
+  font-size: 24px;
+  font-weight: 700;
+  color: var(--text-strong);
+  margin: 4px 0 2px;
+  font-variant-numeric: tabular-nums;
+}
+.fsc-box.fsc-total .fsc-val {
+  color: #7CE0B8;
+}
+.fsc-val span {
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--muted);
+}
+.fsc-sub {
+  font-size: 11px;
+  color: var(--muted);
+}
+.fsc-bar {
+  margin-top: 13px;
+  height: 7px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.07);
+  overflow: hidden;
+}
+.fsc-bar-fill {
+  height: 100%;
+  background: linear-gradient(90deg, var(--accent), var(--sage));
+  border-radius: 999px;
+  transition: width 0.5s cubic-bezier(0.22, 1, 0.36, 1);
+}
+@media (max-width: 640px) {
+  .fsc-grid { grid-template-columns: 1fr; }
+  .final-score-card { padding: 14px 14px; }
+}
+
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
     animation-duration: 0.01ms !important;

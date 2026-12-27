@@ -1530,14 +1530,34 @@
       return true;
     });
 
+    let mcqOk = 0, mcqAns = 0;
+    DATA.mcqs.forEach((m) => {
+      if (state.mcqAnswers[m.num] !== undefined) {
+        mcqAns++;
+        if (state.mcqAnswers[m.num] === m.answer) mcqOk++;
+      }
+    });
+    let tfOk = 0, tfAns = 0;
+    DATA.tfs.forEach((t) => {
+      if (state.tfAnswers[t.num] !== undefined) {
+        tfAns++;
+        if (state.tfAnswers[t.num] === t.isTrue) tfOk++;
+      }
+    });
+    const totalQ = DATA.mcqs.length + DATA.tfs.length;
+    const totalOk = mcqOk + tfOk;
+    const totalAns = mcqAns + tfAns;
+    const totalPct = Math.round((totalOk / totalQ) * 100);
+    const tabPct = Math.round((okCount / list.length) * 100);
+
     appRoot.innerHTML = `
       <div class="section-head">
         <div>
-          <div class="sh-kicker">INTERACTIVE QUESTION BANK • INSTANT FEEDBACK</div>
+          <div class="sh-kicker">INTERACTIVE QUESTION BANK • SINGLE ATTEMPT PER QUESTION</div>
           <div class="sh-title">Active-Recall Question Bank (52 MCQs + 44 True / False)</div>
-          <div class="ar-only" dir="rtl" style="font-size:12.5px;color:#94A3B8;margin-top:2px;text-align:left;">اختر الإجابة وشوف التصحيح والشرح فوراً</div>
+          <div class="ar-only" dir="rtl" style="font-size:12.5px;color:#94A3B8;margin-top:2px;text-align:left;">محاولة واحدة لكل سؤال — اختر الإجابة وشوف التصحيح فوراً وإجمالي نتيجتك في الآخر</div>
         </div>
-        <div class="sh-en">Progress Saved Automatically<br>Click Any Option to Test Yourself</div>
+        <div class="sh-en">One Attempt Per Question (Locked Once Picked)<br>Use Reset to Start a Fresh Attempt</div>
       </div>
 
       <div class="ch-tabs">
@@ -1561,6 +1581,35 @@
 
       <div class="q-list" id="quizList"></div>
 
+      <div class="final-score-card" id="quizFinalScore">
+        <div class="fsc-head">
+          <div>
+            <div class="fsc-kicker">FINAL RESULT SUMMARY <span class="ar-only" dir="rtl">• إجمالي النتيجة</span></div>
+            <div class="fsc-title">${isMcq ? `Multiple Choice Score: ${okCount} / ${list.length} (${tabPct}%)` : `True / False Score: ${okCount} / ${list.length} (${tabPct}%)`}</div>
+            <div class="ar-only" dir="rtl" style="font-size:12px;color:#94A3B8;margin-top:2px;text-align:left;">إجمالي درجتك في بنك الأسئلة بالكامل: ${totalOk} من ${totalQ} (${totalPct}%) — تم حل ${totalAns} سؤال</div>
+          </div>
+          <button class="btn-secondary" id="resetQuizBottomBtn" style="padding:7px 13px;font-size:12px;">↻ Reset &amp; Try Again</button>
+        </div>
+        <div class="fsc-grid">
+          <div class="fsc-box">
+            <div class="fsc-lbl">52 MCQs</div>
+            <div class="fsc-val">${mcqOk} <span>/ ${DATA.mcqs.length}</span></div>
+            <div class="fsc-sub">${mcqAns} / ${DATA.mcqs.length} answered</div>
+          </div>
+          <div class="fsc-box">
+            <div class="fsc-lbl">44 True / False</div>
+            <div class="fsc-val">${tfOk} <span>/ ${DATA.tfs.length}</span></div>
+            <div class="fsc-sub">${tfAns} / ${DATA.tfs.length} answered</div>
+          </div>
+          <div class="fsc-box fsc-total">
+            <div class="fsc-lbl">Total Bank Score</div>
+            <div class="fsc-val">${totalOk} <span>/ ${totalQ}</span></div>
+            <div class="fsc-sub">${totalPct}% overall (${totalAns}/${totalQ} answered)</div>
+          </div>
+        </div>
+        <div class="fsc-bar"><div class="fsc-bar-fill" style="width:${totalPct}%;"></div></div>
+      </div>
+
       <div class="bottom-nav-bar">
         <button class="btn-secondary" id="quizPrevBtn">← Previous: Formulas &amp; Traps</button>
         <div class="bottom-nav-actions">
@@ -1575,11 +1624,14 @@
     document.querySelectorAll("[data-qf]").forEach((b) => {
       b.addEventListener("click", () => { state.quizFilter = b.dataset.qf; saveState(); renderQuiz(); });
     });
-    document.getElementById("resetQuizBtn").addEventListener("click", () => {
+    const doResetQuiz = () => {
       if (isMcq) state.mcqAnswers = {}; else state.tfAnswers = {};
       saveState();
       renderQuiz();
-    });
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    };
+    document.getElementById("resetQuizBtn").addEventListener("click", doResetQuiz);
+    document.getElementById("resetQuizBottomBtn").addEventListener("click", doResetQuiz);
     document.getElementById("quizPrevBtn").addEventListener("click", () => setView("cheatsheet"));
     document.getElementById("quizDoneBtn").addEventListener("click", (e) => {
       const nextDone = !state.completed.quiz;
@@ -1632,7 +1684,7 @@
                 else if (o.letter === u && !isRight) cls = "selected-bad";
                 else if (o.letter === item.answer) cls = "reveal-ok";
               }
-              return `<button class="opt-btn ${cls}" data-pick="${o.letter}"><span class="opt-circle">${o.letter}</span><span>${o.html}</span></button>`;
+              return `<button class="opt-btn ${cls}" data-pick="${o.letter}" ${answered ? "disabled" : ""}><span class="opt-circle">${o.letter}</span><span>${o.html}</span></button>`;
             }).join("")}
           </div>
           ${!answered ? `<button class="peek-btn">Peek at Answer &amp; Explanation</button>` : ""}
@@ -1644,14 +1696,19 @@
 
         card.querySelectorAll("[data-pick]").forEach((btn) => {
           btn.addEventListener("click", () => {
+            if (state.mcqAnswers[item.num] !== undefined) return;
             const wasRight = btn.dataset.pick === item.answer;
-            const prevAns = state.mcqAnswers[item.num];
             const rect = btn.getBoundingClientRect();
             state.mcqAnswers[item.num] = btn.dataset.pick;
             saveState();
+            const nowAnswered = Object.keys(state.mcqAnswers).length;
+            const nowCorrect = DATA.mcqs.filter((m) => state.mcqAnswers[m.num] === m.answer).length;
             renderQuiz();
-            if (wasRight && prevAns !== btn.dataset.pick) {
+            if (wasRight) {
               burstConfettiAtRect(rect, { count: 32, spread: 100, speedMin: 4.0, speedMax: 9.2, lift: 1.4 });
+            }
+            if (nowAnswered === DATA.mcqs.length) {
+              celebrateSectionComplete(`All 52 MCQs Finished! Score: ${nowCorrect} / 52`, `خلصت كل أسئلة الاختيارات! نتيجتك: ${nowCorrect} من 52`, null);
             }
           });
         });
@@ -1661,8 +1718,8 @@
           <div class="quiz-head"><span class="q-badge">T/F ${String(item.num).padStart(2, "0")}</span><span class="q-tag-txt">${escapeHtml(item.tag)}</span></div>
           <div class="quiz-stem">${item.stmtHtml}</div>
           <div class="tf-btn-row">
-            <button class="tf-btn ${answered ? (u === true ? (isRight ? "selected-ok" : "selected-bad") : (item.isTrue ? "reveal-ok" : "")) : ""}" data-tf="true">True ✓</button>
-            <button class="tf-btn ${answered ? (u === false ? (isRight ? "selected-ok" : "selected-bad") : (!item.isTrue ? "reveal-ok" : "")) : ""}" data-tf="false">False ✗</button>
+            <button class="tf-btn ${answered ? (u === true ? (isRight ? "selected-ok" : "selected-bad") : (item.isTrue ? "reveal-ok" : "")) : ""}" data-tf="true" ${answered ? "disabled" : ""}>True ✓</button>
+            <button class="tf-btn ${answered ? (u === false ? (isRight ? "selected-ok" : "selected-bad") : (!item.isTrue ? "reveal-ok" : "")) : ""}" data-tf="false" ${answered ? "disabled" : ""}>False ✗</button>
           </div>
           ${!answered ? `<button class="peek-btn">Peek at Answer &amp; Explanation</button>` : ""}
           <div class="exp-drawer ${answered ? "" : "hidden"}">
@@ -1673,15 +1730,20 @@
 
         card.querySelectorAll("[data-tf]").forEach((btn) => {
           btn.addEventListener("click", () => {
+            if (state.tfAnswers[item.num] !== undefined) return;
             const pickedVal = btn.dataset.tf === "true";
             const wasRight = pickedVal === item.isTrue;
-            const prevAns = state.tfAnswers[item.num];
             const rect = btn.getBoundingClientRect();
             state.tfAnswers[item.num] = pickedVal;
             saveState();
+            const nowAnswered = Object.keys(state.tfAnswers).length;
+            const nowCorrect = DATA.tfs.filter((t) => state.tfAnswers[t.num] === t.isTrue).length;
             renderQuiz();
-            if (wasRight && prevAns !== pickedVal) {
+            if (wasRight) {
               burstConfettiAtRect(rect, { count: 32, spread: 100, speedMin: 4.0, speedMax: 9.2, lift: 1.4 });
+            }
+            if (nowAnswered === DATA.tfs.length) {
+              celebrateSectionComplete(`All 44 T/F Finished! Score: ${nowCorrect} / 44`, `خلصت كل أسئلة الصح والغلط! نتيجتك: ${nowCorrect} من 44`, null);
             }
           });
         });
@@ -1733,26 +1795,29 @@
   }
 
   function renderMockExam() {
-    let objScore = 0;
-    if (state.mockGraded) {
-      DATA.mock.mcqs.forEach((m) => { if (state.mockMcq[m.num] === m.answer) objScore++; });
-      DATA.mock.tfs.forEach((tf) => { if (state.mockTf[tf.num] === tf.isTrue) objScore++; });
-    }
+    let mcqScore = 0, tfScore = 0;
+    const mcqPickedCount = Object.keys(state.mockMcq).length;
+    const tfPickedCount = Object.keys(state.mockTf).length;
+    const totalPickedCount = mcqPickedCount + tfPickedCount;
+    DATA.mock.mcqs.forEach((m) => { if (state.mockMcq[m.num] === m.answer) mcqScore++; });
+    DATA.mock.tfs.forEach((tf) => { if (state.mockTf[tf.num] === tf.isTrue) tfScore++; });
+    const objScore = mcqScore + tfScore;
+    const objPct = Math.round((objScore / 16) * 100);
 
     appRoot.innerHTML = `
       <div class="section-head">
         <div>
-          <div class="sh-kicker">FULL 60-MINUTE MOCK FINAL EXAM • 40 MARKS</div>
+          <div class="sh-kicker">FULL 60-MINUTE MOCK FINAL EXAM • SINGLE ATTEMPT PER QUESTION</div>
           <div class="sh-title">Full 60-Minute Mock Final Exam — Real Exam Simulation</div>
-          <div class="ar-only" dir="rtl" style="font-size:12.5px;color:#94A3B8;margin-top:2px;text-align:left;">نموذج امتحان فاينال تجريبي كامل — بروفة حقيقية قبل اللجنة</div>
+          <div class="ar-only" dir="rtl" style="font-size:12.5px;color:#94A3B8;margin-top:2px;text-align:left;">نموذج امتحان فاينال تجريبي كامل — محاولة واحدة لكل سؤال زي اللجنة الحقيقية</div>
         </div>
-        <div class="sh-en">Objective (16 Marks Auto-Graded)<br>+ Written Rubric (24 Marks) = 40 Marks</div>
+        <div class="sh-en">Objective (16 Marks • Locked Once Picked)<br>+ Written Rubric (24 Marks) = 40 Marks</div>
       </div>
 
       <div class="timer-bar">
         <div style="display:flex;align-items:center;gap:14px;">
           <span class="timer-clock" id="mockClock">${formatClock(timerSeconds)}</span>
-          <span style="font-size:12.5px;color:var(--muted);">60-Minute Exam Countdown Timer</span>
+          <span style="font-size:12.5px;color:var(--muted);">60-Minute Exam Countdown Timer · ${totalPickedCount} / 16 Answered</span>
         </div>
         <div class="mm-btn-group">
           <button class="btn-primary" id="startTimerBtn">${timerRunning ? "Pause Timer" : "Start Timer"}</button>
@@ -1762,22 +1827,22 @@
 
       ${state.mockGraded ? `
         <div class="mock-score-banner">
-          <strong>Objective Section Score (MCQ + T/F): ${objScore} / 16</strong>
-          <span style="color:var(--muted);margin-left:10px;">— Review your answers below and check the 24-mark Written Rubric to compute your total / 40.</span>
+          <strong>Final Objective Score: ${objScore} / 16 (${objPct}%)</strong>
+          <span style="color:var(--muted);margin-left:10px;">— MCQs: ${mcqScore}/8 · True/False: ${tfScore}/8 · Add your Written Section (/24) for total / 40.</span>
         </div>` : ""}
 
       <div class="card card-ltr">
-        <div class="card-title"><span>Section A: Multiple Choice Questions (8 Marks)</span> <span class="tag">8 MCQs</span></div>
+        <div class="card-title"><span>Section A: Multiple Choice Questions (8 Marks)</span> <span class="tag">${mcqPickedCount} / 8 LOCKED</span></div>
         <div class="q-list" id="mockMcqList"></div>
       </div>
 
       <div class="card card-ltr">
-        <div class="card-title"><span>Section B: True or False (8 Marks)</span> <span class="tag">8 T/F</span></div>
+        <div class="card-title"><span>Section B: True or False (8 Marks)</span> <span class="tag">${tfPickedCount} / 8 LOCKED</span></div>
         <div class="q-list" id="mockTfList"></div>
       </div>
 
       <div style="text-align:center;margin:16px 0;">
-        <button class="btn-primary" id="gradeMockBtn" style="padding:11px 28px;font-size:14px;">✓ Grade Objective Section</button>
+        <button class="btn-primary" id="gradeMockBtn" style="padding:11px 28px;font-size:14px;">${state.mockGraded ? `✓ Graded — Final Objective Score: ${objScore} / 16 (${objPct}%)` : `✓ Grade Objective Section (${totalPickedCount} / 16 Answered)`}</button>
       </div>
 
       <div class="card card-ltr">
@@ -1804,6 +1869,36 @@
         </div>
       </div>
 
+      ${state.mockGraded ? `
+        <div class="final-score-card" id="mockFinalScore">
+          <div class="fsc-head">
+            <div>
+              <div class="fsc-kicker">MOCK EXAM FINAL RESULT <span class="ar-only" dir="rtl">• النتيجة الإجمالية للامتحان التجريبي</span></div>
+              <div class="fsc-title">Final Objective Score: ${objScore} / 16 (${objPct}%)</div>
+              <div class="ar-only" dir="rtl" style="font-size:12px;color:#94A3B8;margin-top:2px;text-align:left;">نتيجتك النهائية في الاختياري والصح والغلط: ${objScore} من 16 (${objPct}%) — واجمع عليها درجتك في المقالي من 24</div>
+            </div>
+            <button class="btn-secondary" id="resetMockBottomBtn" style="padding:7px 13px;font-size:12px;">↻ Retake Exam</button>
+          </div>
+          <div class="fsc-grid">
+            <div class="fsc-box">
+              <div class="fsc-lbl">Section A (MCQs)</div>
+              <div class="fsc-val">${mcqScore} <span>/ 8</span></div>
+              <div class="fsc-sub">${Math.round((mcqScore / 8) * 100)}% accuracy</div>
+            </div>
+            <div class="fsc-box">
+              <div class="fsc-lbl">Section B (True/False)</div>
+              <div class="fsc-val">${tfScore} <span>/ 8</span></div>
+              <div class="fsc-sub">${Math.round((tfScore / 8) * 100)}% accuracy</div>
+            </div>
+            <div class="fsc-box fsc-total">
+              <div class="fsc-lbl">Total Objective</div>
+              <div class="fsc-val">${objScore} <span>/ 16</span></div>
+              <div class="fsc-sub">${objPct}% (+ 24 Written = 40)</div>
+            </div>
+          </div>
+          <div class="fsc-bar"><div class="fsc-bar-fill" style="width:${objPct}%;"></div></div>
+        </div>` : ""}
+
       <div class="bottom-nav-bar">
         <button class="btn-secondary" id="mockPrevBtn">← Previous: Problems &amp; 9 Graphs</button>
         <div class="bottom-nav-actions">
@@ -1816,6 +1911,7 @@
     const letters = ["A", "B", "C", "D"];
     DATA.mock.mcqs.forEach((m) => {
       const picked = state.mockMcq[m.num];
+      const locked = state.mockGraded || picked !== undefined;
       const div = document.createElement("div");
       div.className = "quiz-card" + (state.mockGraded ? (picked === m.answer ? " answered-ok" : " answered-bad") : "");
       div.innerHTML = `
@@ -1828,13 +1924,13 @@
               if (L === picked && L === m.answer) cls = "selected-ok";
               else if (L === picked && L !== m.answer) cls = "selected-bad";
               else if (L === m.answer) cls = "reveal-ok";
-            } else if (L === picked) cls = "reveal-ok";
-            return `<button class="opt-btn ${cls}" data-m="${m.num}" data-l="${L}"><span class="opt-circle">${L}</span><span>${escapeHtml(opt)}</span></button>`;
+            } else if (L === picked) cls = "picked-locked";
+            return `<button class="opt-btn ${cls}" data-m="${m.num}" data-l="${L}" ${locked ? "disabled" : ""}><span class="opt-circle">${L}</span><span>${escapeHtml(opt)}</span></button>`;
           }).join("")}
         </div>`;
       div.querySelectorAll("[data-l]").forEach((b) => {
         b.addEventListener("click", () => {
-          if (state.mockGraded) return;
+          if (state.mockGraded || state.mockMcq[m.num] !== undefined) return;
           state.mockMcq[m.num] = b.dataset.l;
           saveState();
           renderMockExam();
@@ -1846,17 +1942,18 @@
     const tList = document.getElementById("mockTfList");
     DATA.mock.tfs.forEach((tf) => {
       const picked = state.mockTf[tf.num];
+      const locked = state.mockGraded || picked !== undefined;
       const div = document.createElement("div");
       div.className = "quiz-card" + (state.mockGraded ? (picked === tf.isTrue ? " answered-ok" : " answered-bad") : "");
       div.innerHTML = `
         <div class="quiz-stem"><span class="q-badge" style="margin-right:6px;">T${tf.num}</span> ${escapeHtml(tf.stmt)}</div>
         <div class="tf-btn-row">
-          <button class="tf-btn ${state.mockGraded ? (picked === true ? (tf.isTrue ? "selected-ok" : "selected-bad") : (tf.isTrue ? "reveal-ok" : "")) : (picked === true ? "reveal-ok" : "")}" data-v="true">True ✓</button>
-          <button class="tf-btn ${state.mockGraded ? (picked === false ? (!tf.isTrue ? "selected-ok" : "selected-bad") : (!tf.isTrue ? "reveal-ok" : "")) : (picked === false ? "reveal-ok" : "")}" data-v="false">False ✗</button>
+          <button class="tf-btn ${state.mockGraded ? (picked === true ? (tf.isTrue ? "selected-ok" : "selected-bad") : (tf.isTrue ? "reveal-ok" : "")) : (picked === true ? "picked-locked" : "")}" data-v="true" ${locked ? "disabled" : ""}>True ✓</button>
+          <button class="tf-btn ${state.mockGraded ? (picked === false ? (!tf.isTrue ? "selected-ok" : "selected-bad") : (!tf.isTrue ? "reveal-ok" : "")) : (picked === false ? "picked-locked" : "")}" data-v="false" ${locked ? "disabled" : ""}>False ✗</button>
         </div>`;
       div.querySelectorAll("[data-v]").forEach((b) => {
         b.addEventListener("click", () => {
-          if (state.mockGraded) return;
+          if (state.mockGraded || state.mockTf[tf.num] !== undefined) return;
           state.mockTf[tf.num] = b.dataset.v === "true";
           saveState();
           renderMockExam();
@@ -1889,11 +1986,15 @@
         celebrateSectionComplete(`Mock Exam Graded: ${sc} / 16!`, `عاش! نتيجتك في الاختياري والصح والغلط: ${sc} من 16`, null);
       }
     });
-    document.getElementById("resetMockBtn").addEventListener("click", () => {
+    const doResetMock = () => {
       state.mockMcq = {}; state.mockTf = {}; state.mockGraded = false;
       timerSeconds = 60 * 60; timerRunning = false;
       saveState(); renderMockExam();
-    });
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    };
+    document.getElementById("resetMockBtn").addEventListener("click", doResetMock);
+    const resetMockBottom = document.getElementById("resetMockBottomBtn");
+    if (resetMockBottom) resetMockBottom.addEventListener("click", doResetMock);
     document.getElementById("toggleWrittenKeyBtn").addEventListener("click", (e) => {
       const box = document.getElementById("writtenKeyBox");
       const hidden = box.classList.toggle("hidden");
