@@ -1507,6 +1507,94 @@
   }
 
   // ==================== VIEW 5: INTERACTIVE QUIZ (52 MCQ + 44 T/F) ====================
+  function getSpoilerFreeHint(item) {
+    const tag = (item.tag || "").toLowerCase();
+    const raw = ((item.qHtml || item.stmtHtml || "") + " " + (item.extraHtml || "")).replace(/<[^>]+>/g, " ").toLowerCase();
+
+    if (tag.includes("ppc") || raw.includes("ppc") || raw.includes("production possibilit") || raw.includes("frontier")) {
+      return {
+        en: "Recall PPC rules: points ON the curve = efficient, INSIDE = unemployment/inefficiency, OUTSIDE = unattainable now. Bowed-out shape reflects increasing opportunity cost; growth shifts PPC outward, single-good tech rotates one axis.",
+        ar: "تلميح: النقاط على منحنى PPC = كفاءة، داخله = بطالة/عدم كفاءة، خارجه = مستحيلة حالياً. الشكل المقعّر يعكس تزايد تكلفة الفرصة البديلة.",
+      };
+    }
+    if (tag.includes("scope") || raw.includes("micro") || raw.includes("macro")) {
+      return {
+        en: "Ask yourself: is this about ONE individual market, firm, household, or product price (Micro), or a national economy-wide aggregate like GDP, inflation, or national unemployment (Macro)?",
+        ar: "تلميح: اسأل نفسك هل السؤال عن سوق سلعة واحدة أو شركة (جزئي Micro) أم متغير قومي كالناتج المحلي والتضخم والبطالة (كلي Macro)؟",
+      };
+    }
+    if (tag.includes("intro") || raw.includes("opportunity cost") || raw.includes("scarcity") || raw.includes("entrepreneur") || raw.includes("factor")) {
+      return {
+        en: "Core chain: Unlimited wants + Limited resources ⇒ Scarcity ⇒ Choice ⇒ Opportunity Cost (the value of the single next-best alternative forgone). Inputs: Land→Rent, Labor→Wages, Capital→Interest, Entrepreneurship→Profit.",
+        ar: "تلميح: الندرة تفرض الاختيار وتنتج تكلفة الفرصة البديلة (قيمة أفضل بديل واحد تم التضحية به). وعوائد عناصر الإنتاج: أرض←إيجار، عمل←أجر، رأس مال←فائدة، تنظيم←ربح.",
+      };
+    }
+    if (tag.includes("related") || raw.includes("substitute") || raw.includes("complement") || raw.includes("cross")) {
+      return {
+        en: "Check the relationship: for Substitutes (e.g., tea & coffee), Price of X and Demand for Y move in the SAME direction (CPED > 0). For Complements (e.g., cars & petrol), they move in OPPOSITE directions (CPED < 0). Unrelated ⇒ CPED = 0.",
+        ar: "تلميح: في البدائل سعر الأولى وطلب الثانية يتحركان في نفس الاتجاه (مرونة تقاطعية موجبة)، وفي المكملات يتحركان عكسياً (سالبة)، والمستقلتان = صفر.",
+      };
+    }
+    if (tag.includes("income") || raw.includes("inferior") || raw.includes("normal good") || raw.includes("luxury") || raw.includes("necessity") || raw.includes("ied")) {
+      return {
+        en: "Check Income Elasticity (IED = %ΔQd / %ΔI): Normal goods have IED > 0 (Necessity: 0 < IED < 1; Luxury: IED > 1). Inferior goods have IED < 0 (demand falls when income rises).",
+        ar: "تلميح: السلع العادية مرونة دخلها موجبة (ضرورية بين 0 و1، كمالية أكبر من 1)، أما السلع الرديئة فمرونة دخلها سالبة (الطلب عليها يقل لما الدخل يزيد).",
+      };
+    }
+    if (tag.includes("tr") || raw.includes("total revenue")) {
+      return {
+        en: "Use the Total Revenue (TR = P × Q) rule: when demand is Elastic (|PED| > 1), P and TR move in OPPOSITE directions. When Inelastic (|PED| < 1), P and TR move in the SAME direction. When Unit Elastic (= 1), TR stays constant.",
+        ar: "تلميح: قاعدة الإيراد الكلي (TR = P × Q): في الطلب المرن يتحرك السعر والإيراد عكسياً، وفي غير المرن يتحركان طردياً، وفي أحادي المرونة يثبت الإيراد.",
+      };
+    }
+    if (tag.includes("elast") || raw.includes("elasticit") || raw.includes("midpoint") || raw.includes("pes") || raw.includes("ped")) {
+      return {
+        en: "Apply the Midpoint Formula: (ΔQ / ΔP) × ((P₁ + P₂) / (Q₁ + Q₂)), or divide %ΔQ ÷ %ΔP if percentages are already given. Compare |E| to 1 (>1 Elastic, <1 Inelastic, =1 Unit, 0 Vertical, ∞ Horizontal).",
+        ar: "تلميح: لو معاك سعرين وكميتين استخدم قانون المنتصف، ولو معاك نسب مئوية جاهزة اقسم %ΔQ على %ΔP، ثم قارن القيمة المطلقة بالواحد الصحيح.",
+      };
+    }
+    if (tag.includes("controls") || raw.includes("ceiling") || raw.includes("floor") || raw.includes("minimum wage") || raw.includes("black market")) {
+      return {
+        en: "Compare the regulated price to equilibrium P*: a binding Price Ceiling is set BELOW P* (creates Shortage, queuing & black market). A binding Price Floor (e.g., Minimum Wage) is set ABOVE P* (creates Surplus / unemployment).",
+        ar: "تلميح: السقف السعري الفعّال يكون تحت سعر التوازن (يسبب عجزاً وسوقاً سوداء)، والأرضية السعرية الفعّالة مثل الحد الأدنى للأجور تكون فوق التوازن (تسبب فائضاً/بطالة).",
+      };
+    }
+    if (tag.includes("equil") || tag.includes("shifts") || raw.includes("equilibrium") || raw.includes("shortage") || raw.includes("surplus") || raw.includes("simultaneous")) {
+      return {
+        en: "Trace the shift(s): Demand right ⇒ P*↑ Q*↑; Supply right ⇒ P*↓ Q*↑. When BOTH curves shift at once, one variable (P* or Q*) moves with certainty while the other becomes UNCERTAIN unless magnitudes are given.",
+        ar: "تلميح: انتقال الطلب يميناً يرفع السعر والكمية، وانتقال العرض يميناً يخفض السعر ويرفع الكمية؛ وعند انتقال المنحنيين معاً يتحدد أحد المتغيرين ويبقى الآخر غير مؤكد.",
+      };
+    }
+    if (tag.includes("demand") || tag.includes("supply") || tag.includes("trap") || raw.includes("movement along") || raw.includes("shift")) {
+      return {
+        en: "Watch the classic exam distinction: a change in the good's OWN price causes movement ALONG the same curve (change in Quantity Demanded/Supplied). Non-price factors (income, tastes, input costs, wages, technology, taxes/subsidies) SHIFT the entire curve.",
+        ar: "تلميح: فرّق جيداً: تغيّر سعر السلعة نفسها يسبب تحركاً على نفس المنحنى فقط، بينما باقي العوامل (الدخل، الأذواق، تكلفة المدخلات، الأجور، التكنولوجيا) تنقل المنحنى بالكامل.",
+      };
+    }
+    if (tag.includes("mirror") || raw.includes("inverse") || raw.includes("mirror")) {
+      return {
+        en: "Remember the Production–Cost Mirror: MC is the mirror image of MP (MC is at its minimum where MP is at its maximum), and AVC is the mirror image of AP (AVC is at its minimum where AP is at its maximum).",
+        ar: "تلميح: علاقة المرآة العكسية بين الإنتاج والتكاليف: أدنى نقطة لـ MC تقابل أقصى نقطة لـ MP، وأدنى نقطة لـ AVC تقابل أقصى نقطة لـ AP.",
+      };
+    }
+    if (tag.includes("prod") || raw.includes("marginal product") || raw.includes("diminishing") || raw.includes("stage") || raw.includes("tp") || raw.includes("mp")) {
+      return {
+        en: "Check the 3 Stages of Short-Run Production: AP = TP/L, MP = ΔTP/ΔL. Diminishing returns begins right after Max MP. Stage I ends where MP = AP (Max AP); Stage II ends where MP = 0 (Max TP); Stage III has MP < 0 (TP falling).",
+        ar: "تلميح: تناقص الغلة يبدأ مباشرة بعد أقصى MP. المرحلة الأولى تنتهي عند أقصى AP (حيث MP=AP)، والثانية تنتهي عند أقصى TP (حيث MP=0)، وفي الثالثة يصبح MP سالباً.",
+      };
+    }
+    if (tag.includes("cost") || raw.includes("atc") || raw.includes("avc") || raw.includes("afc") || raw.includes("tfc") || raw.includes("marginal cost") || raw.includes("mc")) {
+      return {
+        en: "Key Short-Run Cost identities: TC = TFC + TVC (at Q = 0, TVC = 0 so TC = TFC). AFC = TFC/Q falls continuously (NOT U-shaped). Rising MC cuts Min AVC FIRST, then Min ATC. ATC = AFC + AVC (gap shrinks as Q rises).",
+        ar: "تلميح: TC = TFC + TVC وعند Q=0 تكون TC=TFC. منحنى AFC ينحدر لأسفل باستمرار وليس على شكل U. ومنحنى MC الصاعد يقطع أدنى AVC أولاً ثم أدنى ATC.",
+      };
+    }
+    return {
+      en: "Read the key economic term carefully — check whether the question refers to movement vs. shift, short-run vs. long-run, or a formula definition before locking your choice.",
+      ar: "تلميح: ركّز على المصطلح الأساسي في السؤال وتأكد من القاعدة أو القانون المرتبط به قبل تثبيت اختيارك.",
+    };
+  }
+
   function renderQuiz() {
     const isMcq = state.quizTab === "mcq";
     const list = isMcq ? DATA.mcqs : DATA.tfs;
@@ -1668,6 +1756,7 @@
       const card = document.createElement("div");
       card.className = "quiz-card" + (answered ? (isRight ? " answered-ok" : " answered-bad") : "");
 
+      const hint = getSpoilerFreeHint(item);
       if (isMcq) {
         const longOpt = item.options.some((o) => o.html.replace(/<[^>]+>/g, "").length > 42);
         const statusPrefix = answered ? (isRight ? "✓ Correct — " : `✗ You picked ${u} • Correct `) : "";
@@ -1686,12 +1775,17 @@
               return `<button class="opt-btn ${cls}" data-pick="${o.letter}" ${answered ? "disabled" : ""}><span class="opt-circle">${o.letter}</span><span>${o.html}</span></button>`;
             }).join("")}
           </div>
-          ${!answered ? `<button class="peek-btn">Peek at Answer &amp; Explanation</button>` : ""}
-          <div class="exp-drawer ${answered ? "" : "hidden"}">
-            <div class="exp-ans">${statusPrefix}Answer: ${item.answer}</div>
-            <div>${item.expEnHtml}</div>
-            ${item.expArHtml ? `<div class="ar-line">${item.expArHtml}</div>` : ""}
-          </div>`;
+          ${!answered ? `
+            <button class="peek-btn hint-toggle-btn" type="button">💡 Show Hint</button>
+            <div class="hint-drawer hidden">
+              <div class="hint-en"><strong>Hint:</strong> ${escapeHtml(hint.en)}</div>
+              <div class="ar-line">${escapeHtml(hint.ar)}</div>
+            </div>` : `
+            <div class="exp-drawer">
+              <div class="exp-ans">${statusPrefix}Answer: ${item.answer}</div>
+              <div>${item.expEnHtml}</div>
+              ${item.expArHtml ? `<div class="ar-line">${item.expArHtml}</div>` : ""}
+            </div>`}`;
 
         card.querySelectorAll("[data-pick]").forEach((btn) => {
           btn.addEventListener("click", () => {
@@ -1720,12 +1814,17 @@
             <button class="tf-btn ${answered ? (u === true ? (isRight ? "selected-ok" : "selected-bad") : (item.isTrue ? "reveal-ok" : "")) : ""}" data-tf="true" ${answered ? "disabled" : ""}>True ✓</button>
             <button class="tf-btn ${answered ? (u === false ? (isRight ? "selected-ok" : "selected-bad") : (!item.isTrue ? "reveal-ok" : "")) : ""}" data-tf="false" ${answered ? "disabled" : ""}>False ✗</button>
           </div>
-          ${!answered ? `<button class="peek-btn">Peek at Answer &amp; Explanation</button>` : ""}
-          <div class="exp-drawer ${answered ? "" : "hidden"}">
-            <div class="exp-ans">${statusPrefix}Answer: ${item.isTrue ? "True" : "False"}</div>
-            <div>${item.expEnHtml}</div>
-            ${item.expArHtml ? `<div class="ar-line">${item.expArHtml}</div>` : ""}
-          </div>`;
+          ${!answered ? `
+            <button class="peek-btn hint-toggle-btn" type="button">💡 Show Hint</button>
+            <div class="hint-drawer hidden">
+              <div class="hint-en"><strong>Hint:</strong> ${escapeHtml(hint.en)}</div>
+              <div class="ar-line">${escapeHtml(hint.ar)}</div>
+            </div>` : `
+            <div class="exp-drawer">
+              <div class="exp-ans">${statusPrefix}Answer: ${item.isTrue ? "True" : "False"}</div>
+              <div>${item.expEnHtml}</div>
+              ${item.expArHtml ? `<div class="ar-line">${item.expArHtml}</div>` : ""}
+            </div>`}`;
 
         card.querySelectorAll("[data-tf]").forEach((btn) => {
           btn.addEventListener("click", () => {
@@ -1748,10 +1847,12 @@
         });
       }
 
-      const peek = card.querySelector(".peek-btn");
-      if (peek) {
-        peek.addEventListener("click", () => {
-          card.querySelector(".exp-drawer").classList.toggle("hidden");
+      const hintBtn = card.querySelector(".hint-toggle-btn");
+      if (hintBtn) {
+        hintBtn.addEventListener("click", () => {
+          const box = card.querySelector(".hint-drawer");
+          const isHidden = box.classList.toggle("hidden");
+          hintBtn.textContent = isHidden ? "💡 Show Hint" : "💡 Hide Hint";
         });
       }
       container.appendChild(card);
