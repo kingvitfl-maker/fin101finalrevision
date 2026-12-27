@@ -1077,8 +1077,6 @@ table.cheat-table td.num-cell { color: var(--accent-light); font-weight: 700; ba
   .util-btn span:last-child { max-width: 92px; overflow: hidden; text-overflow: ellipsis; }
   .graph-chk { font-size: 11px; gap: 6px 10px; }
   .timer-clock { font-size: 20px; }
-  .lang-modal-card { padding: 18px 16px; }
-  .lang-modal-actions { grid-template-columns: 1fr; }
 }
 
 /* === FIRST-VISIT LANGUAGE PREFERENCE MODAL === */
@@ -1254,6 +1252,53 @@ table.cheat-table td.num-cell { color: var(--accent-light); font-weight: 700; ba
 }
 .lang-modal-foot span[dir="rtl"] {
   text-align: right;
+}
+
+@media (max-width: 600px) {
+  .lang-modal-backdrop {
+    padding: 12px;
+    overflow-y: auto;
+    align-items: center;
+  }
+  .lang-modal-card {
+    max-width: 100%;
+    max-height: calc(100dvh - 24px);
+    overflow-y: auto;
+    padding: 16px 15px 15px;
+    border-radius: 14px;
+  }
+  .lang-modal-pill {
+    margin-bottom: 10px;
+    gap: 6px;
+  }
+  .lang-modal-once { font-size: 10.5px; }
+  .lang-modal-header { margin-bottom: 10px; }
+  .lang-modal-en { font-size: 15.8px; line-height: 1.32; margin-bottom: 4px; }
+  .lang-modal-ar { font-size: 14.5px; line-height: 1.45; }
+  .lang-modal-body { padding: 10px 12px; margin-bottom: 13px; }
+  .lm-desc-en { font-size: 12px; margin-bottom: 6px; line-height: 1.5; }
+  .lm-desc-ar { font-size: 12px; line-height: 1.55; }
+  .lang-modal-actions {
+    grid-template-columns: 1fr;
+    gap: 9px;
+  }
+  .lm-choice {
+    width: 100%;
+    padding: 12px 13px;
+    gap: 10px;
+  }
+  .lm-choice-badge {
+    min-width: 44px;
+    height: 36px;
+    font-size: 11.5px;
+  }
+  .lm-choice-txt strong { font-size: 13px; }
+  .lm-choice-txt small { font-size: 11.5px; }
+  .lang-modal-foot {
+    margin-top: 11px;
+    padding-top: 9px;
+    font-size: 10.8px;
+  }
 }
 
 /* === SITE-WIDE SMOOTH MOTION & MICRO-INTERACTIONS === */
