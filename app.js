@@ -2367,7 +2367,8 @@
     return `${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`;
   }
 
-  function renderMockExam() {
+  function renderMockExam(preserveScroll = false) {
+    const prevScrollY = preserveScroll ? window.scrollY : null;
     if (!state.aiGrades) state.aiGrades = {};
     if (!state.aiDrafts) state.aiDrafts = {};
     let mcqScore = 0, tfScore = 0;
@@ -2387,11 +2388,11 @@
     appRoot.innerHTML = `
       <div class="section-head">
         <div>
-          <div class="sh-kicker">FULL 60-MINUTE MOCK FINAL EXAM • SINGLE ATTEMPT PER QUESTION</div>
+          <div class="sh-kicker">FULL 60-MINUTE MOCK FINAL EXAM • EDIT ANSWERS BEFORE GRADING</div>
           <div class="sh-title">Full 60-Minute Mock Final Exam — Real Exam Simulation</div>
-          <div class="ar-only" dir="rtl" style="font-size:12.5px;color:#94A3B8;margin-top:2px;text-align:left;">نموذج امتحان فاينال تجريبي كامل — محاولة واحدة لكل سؤال زي اللجنة الحقيقية</div>
+          <div class="ar-only" dir="rtl" style="font-size:12.5px;color:#94A3B8;margin-top:2px;text-align:left;">نموذج امتحان فاينال تجريبي كامل — تقدر تغيّر إجاباتك بحرية لحد ما تضغط تصحيح</div>
         </div>
-        <div class="sh-en">Objective (16 Marks • Locked Once Picked)<br>+ Written Rubric (24 Marks) = 40 Marks</div>
+        <div class="sh-en">Objective (16 Marks • Editable Until Graded)<br>+ Written Rubric (24 Marks) = 40 Marks</div>
       </div>
 
       <div class="timer-bar">
@@ -2412,12 +2413,12 @@
         </div>` : ""}
 
       <div class="card card-ltr">
-        <div class="card-title"><span>Section A: Multiple Choice Questions (8 Marks)</span> <span class="tag">${mcqPickedCount} / 8 LOCKED</span></div>
+        <div class="card-title"><span>Section A: Multiple Choice Questions (8 Marks)</span> <span class="tag">${mcqPickedCount} / 8 ${state.mockGraded ? "GRADED" : "ANSWERED"}</span></div>
         <div class="q-list" id="mockMcqList"></div>
       </div>
 
       <div class="card card-ltr">
-        <div class="card-title"><span>Section B: True or False (8 Marks)</span> <span class="tag">${tfPickedCount} / 8 LOCKED</span></div>
+        <div class="card-title"><span>Section B: True or False (8 Marks)</span> <span class="tag">${tfPickedCount} / 8 ${state.mockGraded ? "GRADED" : "ANSWERED"}</span></div>
         <div class="q-list" id="mockTfList"></div>
       </div>
 
@@ -2507,7 +2508,7 @@
     const letters = ["A", "B", "C", "D"];
     DATA.mock.mcqs.forEach((m) => {
       const picked = state.mockMcq[m.num];
-      const locked = state.mockGraded || picked !== undefined;
+      const locked = state.mockGraded;
       const div = document.createElement("div");
       div.className = "quiz-card" + (state.mockGraded ? (picked === m.answer ? " answered-ok" : " answered-bad") : "");
       div.innerHTML = `
@@ -2526,10 +2527,10 @@
         </div>`;
       div.querySelectorAll("[data-l]").forEach((b) => {
         b.addEventListener("click", () => {
-          if (state.mockGraded || state.mockMcq[m.num] !== undefined) return;
+          if (state.mockGraded) return;
           state.mockMcq[m.num] = b.dataset.l;
           saveState();
-          renderMockExam();
+          renderMockExam(true);
         });
       });
       mList.appendChild(div);
@@ -2538,7 +2539,7 @@
     const tList = document.getElementById("mockTfList");
     DATA.mock.tfs.forEach((tf) => {
       const picked = state.mockTf[tf.num];
-      const locked = state.mockGraded || picked !== undefined;
+      const locked = state.mockGraded;
       const div = document.createElement("div");
       div.className = "quiz-card" + (state.mockGraded ? (picked === tf.isTrue ? " answered-ok" : " answered-bad") : "");
       div.innerHTML = `
@@ -2549,10 +2550,10 @@
         </div>`;
       div.querySelectorAll("[data-v]").forEach((b) => {
         b.addEventListener("click", () => {
-          if (state.mockGraded || state.mockTf[tf.num] !== undefined) return;
+          if (state.mockGraded) return;
           state.mockTf[tf.num] = b.dataset.v === "true";
           saveState();
-          renderMockExam();
+          renderMockExam(true);
         });
       });
       tList.appendChild(div);
@@ -2687,6 +2688,9 @@
       }
     });
     document.getElementById("mockHomeBtn").addEventListener("click", () => setView("overview"));
+    if (prevScrollY !== null) {
+      window.scrollTo({ top: prevScrollY, behavior: "instant" });
+    }
   }
 
   function render() {
