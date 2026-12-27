@@ -1604,7 +1604,38 @@
     };
   }
 
+  let _dockScrollBound = false;
+  let _dockLastScrollY = 0;
+
+  function bindBottomBarScrollAutoHide() {
+    if (_dockScrollBound) return;
+    _dockScrollBound = true;
+    _dockLastScrollY = window.scrollY || 0;
+    let ticking = false;
+    window.addEventListener("scroll", () => {
+      if (ticking) return;
+      ticking = true;
+      requestAnimationFrame(() => {
+        ticking = false;
+        const dock = document.getElementById("quizBottomBar");
+        if (!dock) return;
+        const y = Math.max(0, window.scrollY || 0);
+        const dy = y - _dockLastScrollY;
+        const maxScroll = Math.max(0, document.documentElement.scrollHeight - window.innerHeight);
+        if (y < 48 || (maxScroll > 120 && y >= maxScroll - 24)) {
+          dock.classList.remove("dock-hidden");
+        } else if (dy > 8) {
+          dock.classList.add("dock-hidden");
+        } else if (dy < -6) {
+          dock.classList.remove("dock-hidden");
+        }
+        _dockLastScrollY = y;
+      });
+    }, { passive: true });
+  }
+
   function ensureBottomBarDock(mode, ariaLabel) {
+    bindBottomBarScrollAutoHide();
     let dock = document.getElementById("quizBottomBar");
     if (!dock) {
       dock = document.createElement("nav");
@@ -1614,6 +1645,8 @@
     }
     dock.dataset.mode = mode;
     dock.setAttribute("aria-label", ariaLabel);
+    dock.classList.remove("dock-hidden");
+    _dockLastScrollY = window.scrollY || 0;
     document.body.classList.add("has-quiz-dock");
     return dock;
   }
