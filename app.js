@@ -295,13 +295,6 @@
             <div class="cnt-card"><div class="cnt-num">17 Prob</div><div class="cnt-title">Tables &amp; 9 Graphs</div><div class="cnt-sub">8 Problems + 9 Graphs</div></div>
             <div class="cnt-card"><div class="cnt-num">60 Min</div><div class="cnt-title">Mock Final Exam</div><div class="cnt-sub">40 Marks Timed Test</div></div>
           </div>
-
-          <div class="cta-row">
-            <button class="btn-primary" id="goMindMapsBtn">⑂ Open Interactive Mind Maps</button>
-            <button class="btn-secondary" id="goChaptersBtn">▤ Start Chapter 01</button>
-            <button class="btn-secondary" id="goQuizBtn">✓ Practice 96 Questions</button>
-            <button class="btn-secondary" id="goMockBtn">⏱ Start Mock Final Exam</button>
-          </div>
         </div>
 
         <div class="card">
@@ -325,6 +318,13 @@
             <div style="font-size:12.5px;color:#CBD5E1;line-height:1.5;">Every Mid 1, Mid 2, and Final Revision question included with step-by-step vertical stacked-fraction explanations.</div>
             <div dir="rtl" style="font-size:12px;color:#94A3B8;margin-top:5px;text-align:right;">كل أسئلة شيتات المراجعة وإجاباتها موجودة في بنك الأسئلة والمسائل بالخطوات.</div>
           </div>
+        </div>
+
+        <div class="cta-row" style="margin-top:18px;">
+          <button class="btn-primary" id="goChaptersBtn">▤ Start Chapter 01</button>
+          <button class="btn-secondary" id="goMindMapsBtn">⑂ Open Interactive Mind Maps</button>
+          <button class="btn-secondary" id="goQuizBtn">✓ Practice 96 Questions</button>
+          <button class="btn-secondary" id="goMockBtn">⏱ Start Mock Final Exam</button>
         </div>
       </div>`;
 
