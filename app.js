@@ -187,6 +187,180 @@
     appRoot.classList.add("view-anim");
   }
 
+  // ==================== CELEBRATION CONFETTI & TOAST ENGINE ====================
+  const CONFETTI_COLORS = ["#60A5FA", "#7CE0B8", "#E5B567", "#9AA4F4", "#F472B6", "#38BDF8", "#FDE047"];
+  let _confettiCanvas = null;
+  let _confettiCtx = null;
+  let _confettiParticles = [];
+  let _confettiRaf = null;
+  let _toastTimer = null;
+
+  function ensureConfettiCanvas() {
+    if (!_confettiCanvas) {
+      _confettiCanvas = document.createElement("canvas");
+      _confettiCanvas.id = "confettiCanvas";
+      _confettiCanvas.style.cssText = "position:fixed;inset:0;width:100vw;height:100vh;pointer-events:none;z-index:9999;";
+      document.body.appendChild(_confettiCanvas);
+      _confettiCtx = _confettiCanvas.getContext("2d");
+      window.addEventListener("resize", () => {
+        if (_confettiCanvas) {
+          const dpr = Math.min(window.devicePixelRatio || 1, 2);
+          _confettiCanvas.width = Math.floor(window.innerWidth * dpr);
+          _confettiCanvas.height = Math.floor(window.innerHeight * dpr);
+          _confettiCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        }
+      });
+    }
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const w = Math.floor(window.innerWidth * dpr);
+    const h = Math.floor(window.innerHeight * dpr);
+    if (_confettiCanvas.width !== w || _confettiCanvas.height !== h) {
+      _confettiCanvas.width = w;
+      _confettiCanvas.height = h;
+      _confettiCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    }
+  }
+
+  function spawnConfettiBurst(originX, originY, opts = {}) {
+    if (window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    ensureConfettiCanvas();
+    const count = opts.count || 34;
+    const spread = (opts.spread || 85) * (Math.PI / 180);
+    const baseAngle = ((opts.angle !== undefined ? opts.angle : -90) * Math.PI) / 180;
+    const speedMin = opts.speedMin || 4.2;
+    const speedMax = opts.speedMax || 10.2;
+
+    for (let i = 0; i < count; i++) {
+      const ang = baseAngle + (Math.random() - 0.5) * spread;
+      const spd = speedMin + Math.random() * (speedMax - speedMin);
+      const shapes = ["rect", "ribbon", "circle", "star"];
+      const shape = shapes[Math.floor(Math.random() * shapes.length)];
+      _confettiParticles.push({
+        x: originX + (Math.random() - 0.5) * 14,
+        y: originY + (Math.random() - 0.5) * 8,
+        vx: Math.cos(ang) * spd,
+        vy: Math.sin(ang) * spd - (opts.lift || 1.2),
+        gravity: 0.24 + Math.random() * 0.08,
+        drag: 0.982,
+        w: shape === "ribbon" ? 4 + Math.random() * 4 : 5 + Math.random() * 4.5,
+        h: shape === "ribbon" ? 10 + Math.random() * 6 : 5 + Math.random() * 4.5,
+        color: CONFETTI_COLORS[Math.floor(Math.random() * CONFETTI_COLORS.length)],
+        rot: Math.random() * Math.PI * 2,
+        vrot: (Math.random() - 0.5) * 0.24,
+        tilt: Math.random() * Math.PI * 2,
+        vtilt: 0.1 + Math.random() * 0.16,
+        alpha: 1,
+        life: 0,
+        maxLife: 58 + Math.floor(Math.random() * 38),
+        shape,
+      });
+    }
+
+    if (!_confettiRaf) {
+      _confettiRaf = requestAnimationFrame(tickConfetti);
+    }
+  }
+
+  function tickConfetti() {
+    if (!_confettiCtx || !_confettiCanvas) { _confettiRaf = null; return; }
+    _confettiCtx.clearRect(0, 0, window.innerWidth, window.innerHeight);
+
+    const alive = [];
+    for (let i = 0; i < _confettiParticles.length; i++) {
+      const p = _confettiParticles[i];
+      p.life++;
+      p.vx *= p.drag;
+      p.vy = p.vy * p.drag + p.gravity;
+      p.x += p.vx;
+      p.y += p.vy;
+      p.rot += p.vrot;
+      p.tilt += p.vtilt;
+      if (p.life > p.maxLife * 0.65) {
+        p.alpha = Math.max(0, 1 - (p.life - p.maxLife * 0.65) / (p.maxLife * 0.35));
+      }
+      if (p.life < p.maxLife && p.alpha > 0.02 && p.y < window.innerHeight + 30) {
+        alive.push(p);
+        _confettiCtx.save();
+        _confettiCtx.globalAlpha = p.alpha;
+        _confettiCtx.translate(p.x, p.y);
+        _confettiCtx.rotate(p.rot);
+        _confettiCtx.fillStyle = p.color;
+        if (p.shape === "circle") {
+          _confettiCtx.beginPath();
+          _confettiCtx.arc(0, 0, p.w * 0.48, 0, Math.PI * 2);
+          _confettiCtx.fill();
+        } else if (p.shape === "star") {
+          _confettiCtx.beginPath();
+          const rOuter = p.w * 0.72, rInner = p.w * 0.32;
+          for (let s = 0; s < 8; s++) {
+            const r = s % 2 === 0 ? rOuter : rInner;
+            const a = (s * Math.PI) / 4;
+            if (s === 0) _confettiCtx.moveTo(Math.cos(a) * r, Math.sin(a) * r);
+            else _confettiCtx.lineTo(Math.cos(a) * r, Math.sin(a) * r);
+          }
+          _confettiCtx.closePath();
+          _confettiCtx.fill();
+        } else {
+          const scaleY = Math.max(0.25, Math.abs(Math.cos(p.tilt)));
+          _confettiCtx.scale(1, scaleY);
+          _confettiCtx.fillRect(-p.w / 2, -p.h / 2, p.w, p.h);
+        }
+        _confettiCtx.restore();
+      }
+    }
+    _confettiParticles = alive;
+    if (_confettiParticles.length > 0) {
+      _confettiRaf = requestAnimationFrame(tickConfetti);
+    } else {
+      _confettiCtx.clearRect(0, 0, window.innerWidth, window.innerHeight);
+      _confettiRaf = null;
+    }
+  }
+
+  function burstConfettiAtRect(rect, opts = {}) {
+    if (!rect) return;
+    const cx = rect.left + rect.width / 2;
+    const cy = rect.top + rect.height / 2;
+    spawnConfettiBurst(cx, cy, opts);
+  }
+
+  function showCelebrateToast(titleEn, titleAr) {
+    let toast = document.getElementById("celebrateToast");
+    if (!toast) {
+      toast = document.createElement("div");
+      toast.id = "celebrateToast";
+      toast.className = "celebrate-toast";
+      document.body.appendChild(toast);
+    }
+    toast.innerHTML = `<span class="ct-ico">🎉</span><div class="ct-txt"><strong>${escapeHtml(titleEn)}</strong>${titleAr ? `<span class="ar-only" dir="rtl">${escapeHtml(titleAr)}</span>` : ""}</div>`;
+    toast.classList.remove("show");
+    void toast.offsetWidth;
+    toast.classList.add("show");
+    if (_toastTimer) clearTimeout(_toastTimer);
+    _toastTimer = setTimeout(() => toast.classList.remove("show"), 2500);
+  }
+
+  function celebrateSectionComplete(labelEn, labelAr, sourceEl) {
+    if (sourceEl && sourceEl.getBoundingClientRect) {
+      burstConfettiAtRect(sourceEl.getBoundingClientRect(), { count: 44, spread: 120, speedMin: 4.5, speedMax: 10.5, lift: 1.8 });
+    }
+    // Festive side cannons
+    const w = window.innerWidth, h = window.innerHeight;
+    spawnConfettiBurst(w * 0.16, h * 0.72, { count: 28, angle: -58, spread: 50, speedMin: 6.5, speedMax: 12.5, lift: 2.2 });
+    spawnConfettiBurst(w * 0.84, h * 0.72, { count: 28, angle: -122, spread: 50, speedMin: 6.5, speedMax: 12.5, lift: 2.2 });
+
+    const keys = ["ch1", "ch2", "ch3", "ch4", "ch5", "ch6", "cheat", "quiz", "mock"];
+    const allDone = keys.every((k) => state.completed[k]);
+    if (allDone) {
+      setTimeout(() => {
+        spawnConfettiBurst(w * 0.5, h * 0.45, { count: 65, angle: -90, spread: 160, speedMin: 5, speedMax: 13 });
+      }, 220);
+      showCelebrateToast("100% Complete — You're Ready for the Final!", "ممتاز! خلصت المنهج بالكامل وجاهز تقفّل الفاينال!");
+    } else {
+      showCelebrateToast(labelEn, labelAr);
+    }
+  }
+
   // ==================== GLOBAL SEARCH (ENGLISH PRIMARY) ====================
   globalSearch.addEventListener("input", () => {
     const q = globalSearch.value.trim().toLowerCase();
@@ -352,10 +526,16 @@
         item.onOpen();
       });
       row.addEventListener("click", () => {
-        state.completed[item.key] = !state.completed[item.key];
+        const nextDone = !state.completed[item.key];
+        const rect = row.getBoundingClientRect();
+        state.completed[item.key] = nextDone;
         saveState();
         updateProgressUI();
         renderOverview();
+        if (nextDone) {
+          burstConfettiAtRect(rect, { count: 38, spread: 110, speedMin: 4.2, speedMax: 9.8 });
+          celebrateSectionComplete(`${item.titleEn.split(":")[0]} Completed!`, "أحسنت! تم إتمام القسم بنجاح", null);
+        }
       });
       grid.appendChild(row);
     });
@@ -424,6 +604,12 @@
       e.currentTarget.textContent = nextDone ? "✓ Completed" : "Mark Complete";
       const stEl = document.getElementById("chHeadStatus");
       if (stEl) stEl.innerHTML = nextDone ? `<span class="done-badge">✓ Completed</span>` : `<div class="sh-en">${ch.lectures}</div>`;
+      if (nextDone) {
+        e.currentTarget.classList.remove("done-pop");
+        void e.currentTarget.offsetWidth;
+        e.currentTarget.classList.add("done-pop");
+        celebrateSectionComplete(`Chapter ${ch.num} Completed!`, `أحسنت! خلّصت الفصل ${ch.num}`, e.currentTarget);
+      }
     });
     document.getElementById("toggleScAnsBtn").addEventListener("click", (e) => {
       const box = document.getElementById("scAnsBox");
@@ -728,6 +914,12 @@
       updateProgressUI();
       e.currentTarget.classList.toggle("is-done", nextDone);
       e.currentTarget.textContent = nextDone ? "✓ Completed" : "Mark Complete";
+      if (nextDone) {
+        e.currentTarget.classList.remove("done-pop");
+        void e.currentTarget.offsetWidth;
+        e.currentTarget.classList.add("done-pop");
+        celebrateSectionComplete(`Chapter ${mm.num} Completed!`, `أحسنت! خلّصت الفصل ${mm.num}`, e.currentTarget);
+      }
     });
     document.getElementById("mmNextChBtn").addEventListener("click", () => {
       if (hasNextCh) {
@@ -1231,6 +1423,12 @@
       updateProgressUI();
       e.currentTarget.classList.toggle("is-done", nextDone);
       e.currentTarget.textContent = nextDone ? "✓ Completed" : "Mark Complete";
+      if (nextDone) {
+        e.currentTarget.classList.remove("done-pop");
+        void e.currentTarget.offsetWidth;
+        e.currentTarget.classList.add("done-pop");
+        celebrateSectionComplete("Formulas & Traps Mastered!", "ممتاز! خلّصت ورقة القوانين والفخاخ", e.currentTarget);
+      }
     });
     document.getElementById("cheatNextBtn").addEventListener("click", () => setView("quiz"));
 
@@ -1390,6 +1588,12 @@
       updateProgressUI();
       e.currentTarget.classList.toggle("is-done", nextDone);
       e.currentTarget.textContent = nextDone ? "✓ Completed" : "Mark Complete";
+      if (nextDone) {
+        e.currentTarget.classList.remove("done-pop");
+        void e.currentTarget.offsetWidth;
+        e.currentTarget.classList.add("done-pop");
+        celebrateSectionComplete("Question Bank Completed!", "عاش! خلّصت بنك الأسئلة التفاعلي", e.currentTarget);
+      }
     });
     document.getElementById("quizSwitchTabBtn").addEventListener("click", () => {
       state.quizTab = isMcq ? "tf" : "mcq";
@@ -1440,9 +1644,15 @@
 
         card.querySelectorAll("[data-pick]").forEach((btn) => {
           btn.addEventListener("click", () => {
+            const wasRight = btn.dataset.pick === item.answer;
+            const prevAns = state.mcqAnswers[item.num];
+            const rect = btn.getBoundingClientRect();
             state.mcqAnswers[item.num] = btn.dataset.pick;
             saveState();
             renderQuiz();
+            if (wasRight && prevAns !== btn.dataset.pick) {
+              burstConfettiAtRect(rect, { count: 32, spread: 100, speedMin: 4.0, speedMax: 9.2, lift: 1.4 });
+            }
           });
         });
       } else {
@@ -1463,9 +1673,16 @@
 
         card.querySelectorAll("[data-tf]").forEach((btn) => {
           btn.addEventListener("click", () => {
-            state.tfAnswers[item.num] = btn.dataset.tf === "true";
+            const pickedVal = btn.dataset.tf === "true";
+            const wasRight = pickedVal === item.isTrue;
+            const prevAns = state.tfAnswers[item.num];
+            const rect = btn.getBoundingClientRect();
+            state.tfAnswers[item.num] = pickedVal;
             saveState();
             renderQuiz();
+            if (wasRight && prevAns !== pickedVal) {
+              burstConfettiAtRect(rect, { count: 32, spread: 100, speedMin: 4.0, speedMax: 9.2, lift: 1.4 });
+            }
           });
         });
       }
@@ -1660,10 +1877,17 @@
       }
       renderMockExam();
     });
-    document.getElementById("gradeMockBtn").addEventListener("click", () => {
+    document.getElementById("gradeMockBtn").addEventListener("click", (e) => {
       state.mockGraded = true; timerRunning = false; state.completed.mock = true;
-      saveState(); updateProgressUI(); renderMockExam();
+      saveState(); updateProgressUI();
+      let sc = 0;
+      DATA.mock.mcqs.forEach((m) => { if (state.mockMcq[m.num] === m.answer) sc++; });
+      DATA.mock.tfs.forEach((tf) => { if (state.mockTf[tf.num] === tf.isTrue) sc++; });
+      renderMockExam();
       window.scrollTo({ top: 0, behavior: "smooth" });
+      if (sc >= 10) {
+        celebrateSectionComplete(`Mock Exam Graded: ${sc} / 16!`, `عاش! نتيجتك في الاختياري والصح والغلط: ${sc} من 16`, null);
+      }
     });
     document.getElementById("resetMockBtn").addEventListener("click", () => {
       state.mockMcq = {}; state.mockTf = {}; state.mockGraded = false;
@@ -1683,6 +1907,12 @@
       updateProgressUI();
       e.currentTarget.classList.toggle("is-done", nextDone);
       e.currentTarget.textContent = nextDone ? "✓ Completed" : "Mark Complete";
+      if (nextDone) {
+        e.currentTarget.classList.remove("done-pop");
+        void e.currentTarget.offsetWidth;
+        e.currentTarget.classList.add("done-pop");
+        celebrateSectionComplete("Mock Final Exam Completed!", "أحسنت! خلّصت الامتحان التجريبي", e.currentTarget);
+      }
     });
     document.getElementById("mockHomeBtn").addEventListener("click", () => setView("overview"));
   }

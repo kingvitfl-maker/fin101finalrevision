@@ -1468,6 +1468,63 @@ table.cheat-table td.num-cell { color: var(--accent-light); font-weight: 700; ba
   color: #A7B0C0;
 }
 
+/* === CELEBRATION TOAST & BUTTON POP === */
+@keyframes donePopBounce {
+  0% { transform: scale(1); }
+  35% { transform: scale(1.1); box-shadow: 0 0 0 8px rgba(110, 231, 183, 0.28); }
+  70% { transform: scale(0.97); }
+  100% { transform: scale(1); box-shadow: 0 0 0 0 rgba(110, 231, 183, 0); }
+}
+.done-pop {
+  animation: donePopBounce 0.48s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.celebrate-toast {
+  position: fixed;
+  left: 50%;
+  bottom: 24px;
+  transform: translate(-50%, 24px) scale(0.94);
+  opacity: 0;
+  pointer-events: none;
+  z-index: 9998;
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  background: rgba(20, 25, 36, 0.94);
+  border: 1px solid rgba(110, 231, 183, 0.42);
+  border-radius: 14px;
+  padding: 11px 18px;
+  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.55), 0 0 0 1px rgba(255, 255, 255, 0.05) inset;
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  max-width: calc(100vw - 28px);
+  transition: opacity 0.26s ease, transform 0.32s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.celebrate-toast.show {
+  opacity: 1;
+  transform: translate(-50%, 0) scale(1);
+}
+.ct-ico {
+  font-size: 20px;
+  line-height: 1;
+  flex-shrink: 0;
+}
+.ct-txt {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.ct-txt strong {
+  font-size: 13.5px;
+  color: #6EE7B7;
+  line-height: 1.3;
+}
+.ct-txt .ar-only {
+  font-size: 12px;
+  color: #CBD5E1;
+  text-align: left;
+}
+
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
     animation-duration: 0.01ms !important;
