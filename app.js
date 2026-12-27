@@ -2231,19 +2231,66 @@
     return data;
   }
 
+  function formatAiLines(text) {
+    return String(text || "")
+      .split(/\n+/)
+      .map((s) => s.trim())
+      .filter(Boolean)
+      .map((line) => `<div class="ai-step-line">${escapeHtml(line)}</div>`)
+      .join("");
+  }
+
   function renderAiResultHtml(res) {
     if (!res) return "";
     const cls = res.verdict === "correct" ? "ai-ok" : (res.verdict === "partial" ? "ai-part" : "ai-bad");
     const icon = res.verdict === "correct" ? "✓" : (res.verdict === "partial" ? "◐" : "✗");
-    const provLbl = res.provider === "rubric" ? "Instant Rubric" : `AI Grader (${res.provider})`;
+    const provLbl = res.provider === "rubric" ? "Instant Rubric" : `AI Tutor (${res.provider})`;
+    const hasRich = !!(res.stepByStepEn || res.whatWasRight || res.mistakes || res.examTip);
+
+    if (!hasRich) {
+      return `
+        <div class="ai-result-box ${cls}">
+          <div class="ai-res-head">
+            <span class="ai-score-pill">${icon} Score: ${res.score} / ${res.maxScore}</span>
+            <span class="ai-prov-tag">${escapeHtml(provLbl)}</span>
+          </div>
+          <div class="ai-fb-en">${escapeHtml(res.feedbackEn || "")}</div>
+          ${res.feedbackAr ? `<div class="ar-line ai-fb-ar">${escapeHtml(res.feedbackAr)}</div>` : ""}
+        </div>`;
+    }
+
+    const stepsEn = res.stepByStepEn || res.feedbackEn || "";
+    const stepsAr = res.stepByStepAr || res.feedbackAr || "";
     return `
       <div class="ai-result-box ${cls}">
         <div class="ai-res-head">
           <span class="ai-score-pill">${icon} Score: ${res.score} / ${res.maxScore}</span>
           <span class="ai-prov-tag">${escapeHtml(provLbl)}</span>
         </div>
-        <div class="ai-fb-en">${escapeHtml(res.feedbackEn || "")}</div>
-        ${res.feedbackAr ? `<div class="ar-line ai-fb-ar">${escapeHtml(res.feedbackAr)}</div>` : ""}
+        ${res.whatWasRight ? `
+          <div class="ai-sec ai-sec-ok">
+            <div class="ai-sec-title">✓ What You Got Right</div>
+            <div class="ai-sec-body">${escapeHtml(res.whatWasRight)}</div>
+          </div>` : ""}
+        ${res.mistakes ? `
+          <div class="ai-sec ai-sec-bad">
+            <div class="ai-sec-title">✗ What Needs Fixing</div>
+            <div class="ai-sec-body">${escapeHtml(res.mistakes)}</div>
+          </div>` : ""}
+        ${stepsEn ? `
+          <div class="ai-sec ai-sec-steps">
+            <div class="ai-sec-title">📘 Step-by-Step Explanation</div>
+            <div class="ai-steps-list">${formatAiLines(stepsEn)}</div>
+          </div>` : ""}
+        ${stepsAr ? `
+          <div class="ar-line ai-sec ai-sec-ar" dir="rtl">
+            <div class="ai-sec-title">💡 شرح خطوة بخطوة</div>
+            <div class="ai-steps-list">${formatAiLines(stepsAr)}</div>
+          </div>` : ""}
+        ${res.examTip ? `
+          <div class="ai-exam-tip">
+            <strong>🎯 Exam Tip:</strong> ${escapeHtml(res.examTip)}
+          </div>` : ""}
       </div>`;
   }
 

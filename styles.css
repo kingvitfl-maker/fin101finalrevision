@@ -1789,6 +1789,71 @@ table.cheat-table td.num-cell { color: var(--accent-light); font-weight: 700; ba
   direction: rtl;
   text-align: right;
 }
+.ai-sec {
+  margin-top: 9px;
+  padding: 9px 11px;
+  border-radius: 9px;
+  background: rgba(255, 255, 255, 0.025);
+  border: 1px solid rgba(255, 255, 255, 0.06);
+}
+.ai-sec-ok {
+  border-left: 3px solid var(--sage);
+  background: rgba(110, 231, 183, 0.05);
+}
+.ai-sec-bad {
+  border-left: 3px solid var(--coral);
+  background: rgba(240, 154, 170, 0.055);
+}
+.ai-sec-steps {
+  border-left: 3px solid var(--accent);
+  background: rgba(96, 165, 250, 0.055);
+}
+.ai-sec-ar {
+  border-right: 3px solid rgba(154, 164, 244, 0.7);
+  background: rgba(154, 164, 244, 0.05);
+  text-align: right;
+}
+.ai-sec-title {
+  font-size: 11.5px;
+  font-weight: 700;
+  color: var(--text-strong);
+  margin-bottom: 5px;
+  letter-spacing: 0.01em;
+}
+.ai-sec-ok .ai-sec-title { color: #6EE7B7; }
+.ai-sec-bad .ai-sec-title { color: #F09AAA; }
+.ai-sec-steps .ai-sec-title { color: #93C5FD; }
+.ai-sec-ar .ai-sec-title { color: #C4CCFF; }
+.ai-sec-body {
+  font-size: 12.6px;
+  color: #E2E7F0;
+  line-height: 1.55;
+}
+.ai-steps-list {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+.ai-step-line {
+  font-size: 12.6px;
+  color: #E5EAF3;
+  line-height: 1.55;
+}
+.ai-sec-ar .ai-step-line {
+  color: #CFD6E4;
+  font-size: 12.4px;
+}
+.ai-exam-tip {
+  margin-top: 9px;
+  padding: 8px 11px;
+  border-radius: 9px;
+  background: rgba(229, 181, 103, 0.09);
+  border: 1px solid rgba(229, 181, 103, 0.28);
+  color: #F4D8A8;
+  font-size: 12.2px;
+  line-height: 1.5;
+}
+.ai-exam-tip strong { color: #F7C97E; }
 
 /* === 4-TAB APPLE LIQUID GLASS FLOATING BOTTOM BAR === */
 body.has-quiz-dock .view-container {

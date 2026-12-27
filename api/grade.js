@@ -48,7 +48,7 @@ function extractJsonObject(rawText) {
   }
 }
 
-async function callOpenAICompatible({ name, url, apiKey, model, extraHeaders, systemPrompt, userPrompt, timeoutMs = 13000 }) {
+async function callOpenAICompatible({ name, url, apiKey, model, extraHeaders, systemPrompt, userPrompt, timeoutMs = 18000 }) {
   if (!apiKey) throw new Error(`${name}: missing key`);
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
@@ -63,8 +63,8 @@ async function callOpenAICompatible({ name, url, apiKey, model, extraHeaders, sy
       },
       body: JSON.stringify({
         model,
-        temperature: 0.15,
-        max_tokens: 420,
+        temperature: 0.25,
+        max_tokens: 1150,
         messages: [
           { role: "system", content: systemPrompt },
           { role: "user", content: userPrompt },
@@ -198,14 +198,26 @@ export async function POST(request) {
       );
     }
 
-    const systemPrompt = `You are a strict, fair, encouraging FIN101 Fundamentals of Microeconomics Teaching Assistant grading a student's English written answer against the official course solution (Dr. Maha Asfour & Dr. Rania Anis).
-Grading rules:
-- Student answers must be written in English (exam language). Accept minor rounding differences (e.g., ±0.05) and valid English paraphrasing.
-- For "Show Graphically" questions, grade 50% on naming the right curve/control & shift direction, and 50% on stating the exact effect on equilibrium Price (P*) and Quantity (Q*) (including "uncertain" when simultaneous shifts conflict).
-- For Table/Elasticity questions, verify the key numbers, sign, and classification.
-- Be concise and helpful.
-Respond with ONLY a valid JSON object matching this exact schema (no markdown, no extra text):
-{"score": <integer 0..${maxScore}>, "maxScore": ${maxScore}, "verdict": "correct"|"partial"|"incorrect", "feedbackEn": "<2 concise sentences in English explaining what is right and what is wrong/missing>", "feedbackAr": "<same concise grading feedback in clear Egyptian/Modern Arabic>"}`;
+    const systemPrompt = `You are a helpful, clear, and thorough FIN101 Fundamentals of Microeconomics Teaching Assistant & Tutor (Dr. Maha Asfour & Dr. Rania Anis course).
+Your job is NOT just to give a score — you MUST genuinely TEACH the student and explain WHY the correct answer works step-by-step!
+
+Grading & Teaching Rules:
+- Student answers are written in English (exam language). Accept minor rounding differences (±0.05) and valid paraphrasing.
+- For "Show Graphically" questions: grade 50% on naming the exact curve/price-control and shift direction, and 50% on stating the exact effect on Equilibrium Price (P*) and Quantity (Q*) (including "uncertain" when two shifts conflict). Explain the real-world economic intuition (why buyers/sellers react that way and how shortage/surplus pushes P* and Q*).
+- For Production/Cost Tables & Elasticity questions: show the exact formula, plug in the numbers step-by-step, show the final result, and explain the classification/rule.
+- Never give a lazy 1-sentence response! Always walk the student through the reasoning clearly.
+
+Respond with ONLY a valid JSON object matching this exact schema (no markdown fences, no extra text outside JSON; use \\n for line breaks inside strings):
+{
+  "score": <integer 0..${maxScore}>,
+  "maxScore": ${maxScore},
+  "verdict": "correct" | "partial" | "incorrect",
+  "whatWasRight": "<1 clear sentence praising what the student got right, or encouraging them if they missed it>",
+  "mistakes": "<Clear explanation of the exact mistakes, wrong numbers, wrong shift direction, or missing steps in the student's answer — leave empty string if score is full>",
+  "stepByStepEn": "<3 to 5 clear numbered steps separated by \\n explaining the full solution: formula/economic rule, exact calculation or curve shift, and final effect/classification>",
+  "stepByStepAr": "<شرح مفصل وواضح بالعامية المصرية السهلة في 3 إلى 5 خطوات مرقمة (مفصولة بـ \\n) يشرح للطالب ليه الإجابة كده، القانون أو سبب انتقال المنحنى، والنتيجة النهائية>",
+  "examTip": "<1 practical exam tip or common FIN101 trap to remember for the final exam>"
+}`;
 
     const userPrompt = `QUESTION: ${questionTitle}
 ${questionText}
@@ -216,7 +228,7 @@ ${modelAnswer}
 STUDENT ANSWER:
 ${studentAnswer}
 
-Return ONLY the JSON grading object (maxScore = ${maxScore}).`;
+Grade this answer fairly out of ${maxScore} and teach the student clearly step-by-step. Return ONLY the JSON object.`;
 
     const providers = [
       {
@@ -268,13 +280,24 @@ Return ONLY the JSON grading object (maxScore = ${maxScore}).`;
             ? "partial"
             : "incorrect";
 
+        const stepEn = String(result.stepByStepEn || result.feedbackEn || "Review the official solution below.").slice(0, 1800);
+        const stepAr = String(result.stepByStepAr || result.feedbackAr || "").slice(0, 1800);
+        const whatRight = String(result.whatWasRight || "").slice(0, 450);
+        const mistakes = String(result.mistakes || "").slice(0, 650);
+        const examTip = String(result.examTip || "").slice(0, 380);
+
         return Response.json(
           {
             score: cleanScore,
             maxScore,
             verdict: cleanVerdict,
-            feedbackEn: String(result.feedbackEn || "Graded against the official solution.").slice(0, 700),
-            feedbackAr: String(result.feedbackAr || "").slice(0, 700),
+            whatWasRight: whatRight,
+            mistakes,
+            stepByStepEn: stepEn,
+            stepByStepAr: stepAr,
+            examTip,
+            feedbackEn: stepEn,
+            feedbackAr: stepAr,
             provider: p.name.replace("-fallback", ""),
           },
           { status: 200, headers }
