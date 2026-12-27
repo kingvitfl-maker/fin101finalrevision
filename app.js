@@ -2344,9 +2344,14 @@
             <div class="ai-sec-title">✗ What Needs Fixing</div>
             <div class="ai-sec-body">${escapeHtml(res.mistakes)}</div>
           </div>` : ""}
+        ${res.correctAnswer ? `
+          <div class="ai-sec ai-sec-ans">
+            <div class="ai-sec-title">✅ Complete Correct Answer (Exam-Ready)</div>
+            <div class="ai-steps-list">${formatAiLines(res.correctAnswer)}</div>
+          </div>` : ""}
         ${stepsEn ? `
           <div class="ai-sec ai-sec-steps">
-            <div class="ai-sec-title">📘 Step-by-Step Explanation</div>
+            <div class="ai-sec-title">📘 Teacher's Step-by-Step Explanation</div>
             <div class="ai-steps-list">${formatAiLines(stepsEn)}</div>
           </div>` : ""}
         ${stepsAr ? `

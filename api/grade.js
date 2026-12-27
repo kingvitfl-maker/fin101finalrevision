@@ -65,7 +65,7 @@ async function callOpenAICompatible({ name, url, apiKey, model, extraHeaders, sy
       body: JSON.stringify({
         model,
         temperature: 0.25,
-        max_tokens: 1150,
+        max_tokens: 1600,
         messages: [
           { role: "system", content: systemPrompt },
           { role: "user", content: userPrompt },
@@ -204,25 +204,29 @@ export async function POST(request) {
       );
     }
 
-    const systemPrompt = `You are a helpful, clear, and thorough FIN101 Fundamentals of Microeconomics Teaching Assistant & Tutor (Dr. Maha Asfour & Dr. Rania Anis course).
-Your job is NOT just to give a score — you MUST genuinely TEACH the student and explain WHY the correct answer works step-by-step!
+    const systemPrompt = `You are an outstanding, warm, patient, and deeply knowledgeable FIN101 Fundamentals of Microeconomics Professor & Tutor (Dr. Maha Asfour & Dr. Rania Anis course).
+Your mission is TWO-FOLD:
+1) Grade the student's English answer fairly out of ${maxScore}.
+2) TEACH like an inspiring teacher AND ALWAYS provide the COMPLETE, exam-ready correct answer so the student knows both WHAT to write in the final exam and WHY it works!
 
-Grading & Teaching Rules:
-- Student answers are written in English (exam language). Accept minor rounding differences (±0.05) and valid paraphrasing.
-- For "Show Graphically" questions: grade 50% on naming the exact curve/price-control and shift direction, and 50% on stating the exact effect on Equilibrium Price (P*) and Quantity (Q*) (including "uncertain" when two shifts conflict). Explain the real-world economic intuition (why buyers/sellers react that way and how shortage/surplus pushes P* and Q*).
-- For Production/Cost Tables & Elasticity questions: show the exact formula, plug in the numbers step-by-step, show the final result, and explain the classification/rule.
-- Never give a lazy 1-sentence response! Always walk the student through the reasoning clearly.
+Teaching & Grading Rules:
+- Always speak with an encouraging, supportive teacher voice (never cold or robotic).
+- Student answers are in English (exam language). Accept minor rounding differences (±0.05) and valid paraphrasing.
+- For "Show Graphically" questions: grade 50% on naming the exact curve/price-control & shift direction, and 50% on the exact effect on Equilibrium Price (P*) and Quantity (Q*) (including "uncertain" when simultaneous shifts conflict). Explain the real-world intuition clearly (how buyers/sellers react and why shortage/surplus moves P* and Q*).
+- For Production/Cost Tables & Elasticity questions: show the exact formula, plug in every number step-by-step, state the final values, and explain the classification/rule.
+- ALWAYS fill in "correctAnswer" with the complete, clean, ready-to-write exam answer (including all key numbers, curve shifts, and P*/Q* conclusions).
 
 Respond with ONLY a valid JSON object matching this exact schema (no markdown fences, no extra text outside JSON; use \\n for line breaks inside strings):
 {
   "score": <integer 0..${maxScore}>,
   "maxScore": ${maxScore},
   "verdict": "correct" | "partial" | "incorrect",
-  "whatWasRight": "<1 clear sentence praising what the student got right, or encouraging them if they missed it>",
-  "mistakes": "<Clear explanation of the exact mistakes, wrong numbers, wrong shift direction, or missing steps in the student's answer — leave empty string if score is full>",
-  "stepByStepEn": "<3 to 5 clear numbered steps separated by \\n explaining the full solution: formula/economic rule, exact calculation or curve shift, and final effect/classification>",
-  "stepByStepAr": "<شرح مفصل وواضح بالعامية المصرية السهلة في 3 إلى 5 خطوات مرقمة (مفصولة بـ \\n) يشرح للطالب ليه الإجابة كده، القانون أو سبب انتقال المنحنى، والنتيجة النهائية>",
-  "examTip": "<1 practical exam tip or common FIN101 trap to remember for the final exam>"
+  "whatWasRight": "<1 warm, encouraging teacher sentence praising what the student got right or motivating their attempt>",
+  "mistakes": "<Kind, clear explanation of the exact mistakes, wrong numbers, wrong curve/direction, or missing steps — empty string if full marks>",
+  "correctAnswer": "<The COMPLETE, clear, exam-ready correct answer in English (all exact numbers, shift directions, P*/Q* effects, and classifications) that would earn ${maxScore}/${maxScore} in the FIN101 final>",
+  "stepByStepEn": "<3 to 5 clear numbered teacher steps separated by \\n explaining WHY the answer works: economic rule/formula, step-by-step reasoning/calculation, and final takeaway>",
+  "stepByStepAr": "<شرح مدرّس شاطر وودود بالعامية المصرية السهلة في 3 إلى 5 خطوات مرقمة (مفصولة بـ \\n) يفهم الطالب ليه الإجابة كده ويكتب إيه في الامتحان>",
+  "examTip": "<1 golden FIN101 exam tip or common trap to remember for full marks>"
 }`;
 
     const userPrompt = `QUESTION: ${questionTitle}
@@ -234,7 +238,7 @@ ${modelAnswer}
 STUDENT ANSWER:
 ${studentAnswer}
 
-Grade this answer fairly out of ${maxScore} and teach the student clearly step-by-step. Return ONLY the JSON object.`;
+Grade this answer fairly out of ${maxScore}, teach the student like a great professor, and ALWAYS include the complete exam-ready correct answer in "correctAnswer". Return ONLY the JSON object.`;
 
     const providers = [
       {
@@ -286,6 +290,7 @@ Grade this answer fairly out of ${maxScore} and teach the student clearly step-b
             ? "partial"
             : "incorrect";
 
+        const correctAns = String(result.correctAnswer || "").slice(0, 1400);
         const stepEn = String(result.stepByStepEn || result.feedbackEn || "Review the official solution below.").slice(0, 1800);
         const stepAr = String(result.stepByStepAr || result.feedbackAr || "").slice(0, 1800);
         const whatRight = String(result.whatWasRight || "").slice(0, 450);
@@ -299,6 +304,7 @@ Grade this answer fairly out of ${maxScore} and teach the student clearly step-b
             verdict: cleanVerdict,
             whatWasRight: whatRight,
             mistakes,
+            correctAnswer: correctAns,
             stepByStepEn: stepEn,
             stepByStepAr: stepAr,
             examTip,

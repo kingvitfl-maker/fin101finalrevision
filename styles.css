@@ -1808,6 +1808,13 @@ table.cheat-table td.num-cell { color: var(--accent-light); font-weight: 700; ba
   border-left: 3px solid var(--accent);
   background: rgba(96, 165, 250, 0.055);
 }
+.ai-sec-ans {
+  border-left: 3px solid #34D399;
+  background: rgba(52, 211, 153, 0.085);
+  border-color: rgba(52, 211, 153, 0.26);
+}
+.ai-sec-ans .ai-sec-title { color: #6EE7B7; }
+.ai-sec-ans .ai-step-line { color: #F0FDF4; font-weight: 500; }
 .ai-sec-ar {
   border-right: 3px solid rgba(154, 164, 244, 0.7);
   background: rgba(154, 164, 244, 0.05);
