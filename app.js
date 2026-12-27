@@ -1,0 +1,1636 @@
+/* FIN101 Interactive Study Hub — English-Primary LTR, Secondary Arabic Study Explanations, Bilingual Home */
+(function () {
+  const DATA = window.FIN101_DATA;
+  const STORAGE_KEY = "fin101_study_state_v1";
+
+  const defaultState = {
+    view: "overview",
+    chapterIdx: 0,
+    mindmapIdx: 0,
+    quizTab: "mcq",
+    quizFilter: "all",
+    mcqAnswers: {},
+    tfAnswers: {},
+    completed: {},
+    openedMindMaps: {},
+    sidebarCollapsed: false,
+    hideAr: true,
+    langPromptSeen: false,
+    hideProbSols: false,
+    mockMcq: {},
+    mockTf: {},
+    mockGraded: false,
+  };
+
+  let state = loadState();
+  const mmExpanded = {};
+  let mmActiveLeaf = null;
+  let mmTransform = { x: 24, y: 20, scale: 1 };
+
+  let timerSeconds = 60 * 60;
+  let timerRunning = false;
+  let timerInterval = null;
+
+  function loadState() {
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      if (!raw) return { ...defaultState };
+      const parsed = JSON.parse(raw);
+      const merged = { ...defaultState, ...parsed };
+      if (parsed.langPromptSeen === undefined) {
+        merged.hideAr = true;
+        merged.langPromptSeen = false;
+      }
+      return merged;
+    } catch {
+      return { ...defaultState };
+    }
+  }
+  function saveState() {
+    try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch {}
+  }
+  function escapeHtml(s) {
+    return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+  }
+
+  const appRoot = document.getElementById("appRoot");
+  const searchResultsView = document.getElementById("searchResultsView");
+  const globalSearch = document.getElementById("globalSearch");
+  const clearSearchBtn = document.getElementById("clearSearchBtn");
+  const sidebar = document.getElementById("sidebar");
+  const backdrop = document.getElementById("sidebarBackdrop");
+
+  function syncArabicToggle() {
+    const enOnly = state.hideAr;
+    document.body.classList.toggle("hide-ar", enOnly);
+    document.getElementById("arDot").classList.toggle("on", !enOnly);
+    document.getElementById("arBtnLabel").textContent = enOnly ? "Arabic Help: OFF" : "Arabic Help: ON";
+  }
+
+  function updateProgressUI() {
+    const keys = ["ch1", "ch2", "ch3", "ch4", "ch5", "ch6", "cheat", "quiz", "mock"];
+    const done = keys.filter((k) => state.completed[k]).length;
+    const pct = Math.round((done / keys.length) * 100);
+    document.getElementById("sidebarProgressPct").textContent = pct + "%";
+    document.getElementById("sidebarProgressFill").style.width = pct + "%";
+    document.getElementById("sidebarProgressMeta").textContent = `${done} / ${keys.length} sections completed`;
+  }
+
+  function setView(viewName, extra = {}) {
+    state.view = viewName;
+    if (extra.chapterIdx !== undefined) state.chapterIdx = extra.chapterIdx;
+    if (extra.mindmapIdx !== undefined) state.mindmapIdx = extra.mindmapIdx;
+    if (extra.quizTab !== undefined) state.quizTab = extra.quizTab;
+    saveState();
+    closeMobileSidebar();
+    globalSearch.value = "";
+    clearSearchBtn.classList.add("hidden");
+    searchResultsView.classList.add("hidden");
+    appRoot.classList.remove("hidden");
+
+    document.querySelectorAll("[data-view]").forEach((btn) => {
+      btn.classList.toggle("active", btn.dataset.view === viewName);
+    });
+    render();
+    window.scrollTo({ top: 0, behavior: "instant" });
+  }
+
+  function closeMobileSidebar() {
+    sidebar.classList.remove("open");
+    backdrop.classList.add("hidden");
+  }
+
+  function syncSidebarState() {
+    document.body.classList.toggle("sidebar-collapsed", !!state.sidebarCollapsed);
+    const btn = document.getElementById("mobileMenuBtn");
+    if (btn) {
+      btn.setAttribute("aria-expanded", window.innerWidth > 960 ? String(!state.sidebarCollapsed) : String(sidebar.classList.contains("open")));
+    }
+  }
+
+  document.querySelectorAll("[data-view]").forEach((btn) => {
+    btn.addEventListener("click", () => setView(btn.dataset.view));
+  });
+  document.getElementById("mobileMenuBtn").addEventListener("click", () => {
+    if (window.innerWidth <= 960) {
+      sidebar.classList.toggle("open");
+      backdrop.classList.toggle("hidden");
+    } else {
+      state.sidebarCollapsed = !state.sidebarCollapsed;
+      saveState();
+      syncSidebarState();
+      if (state.view === "mindmaps") {
+        setTimeout(() => {
+          const fitBtn = document.getElementById("mmFitBtn");
+          if (fitBtn) fitBtn.click();
+        }, 280);
+      }
+    }
+  });
+  backdrop.addEventListener("click", closeMobileSidebar);
+  document.getElementById("toggleArabicBtn").addEventListener("click", () => {
+    state.hideAr = !state.hideAr;
+    state.langPromptSeen = true;
+    saveState();
+    syncArabicToggle();
+    if (globalSearch.value.trim()) {
+      renderSearchResults(globalSearch.value.trim().toLowerCase());
+    } else {
+      render();
+    }
+  });
+
+  // ==================== FIRST-VISIT LANGUAGE MODAL (ONE TIME ONLY) ====================
+  function maybeShowLangModal() {
+    if (state.langPromptSeen) return;
+    const modal = document.getElementById("langModal");
+    if (!modal) return;
+    modal.classList.remove("hidden", "closing");
+
+    function finalizeChoice(hideArabic) {
+      state.hideAr = hideArabic;
+      state.langPromptSeen = true;
+      saveState();
+      syncArabicToggle();
+      modal.classList.add("closing");
+      setTimeout(() => {
+        modal.classList.add("hidden");
+        modal.classList.remove("closing");
+      }, 200);
+      render();
+      const tBtn = document.getElementById("toggleArabicBtn");
+      if (tBtn) {
+        tBtn.classList.remove("pulse-hint");
+        void tBtn.offsetWidth;
+        tBtn.classList.add("pulse-hint");
+        setTimeout(() => tBtn.classList.remove("pulse-hint"), 1500);
+      }
+    }
+
+    const enBtn = document.getElementById("chooseEnOnlyBtn");
+    const arBtn = document.getElementById("chooseWithArBtn");
+    if (enBtn) enBtn.onclick = () => finalizeChoice(true);
+    if (arBtn) arBtn.onclick = () => finalizeChoice(false);
+
+    function onEsc(e) {
+      if (e.key === "Escape" && !modal.classList.contains("hidden")) {
+        document.removeEventListener("keydown", onEsc);
+        finalizeChoice(true);
+      }
+    }
+    document.addEventListener("keydown", onEsc);
+  }
+
+  function triggerViewAnim() {
+    appRoot.classList.remove("view-anim");
+    void appRoot.offsetWidth;
+    appRoot.classList.add("view-anim");
+  }
+
+  // ==================== GLOBAL SEARCH (ENGLISH PRIMARY) ====================
+  globalSearch.addEventListener("input", () => {
+    const q = globalSearch.value.trim().toLowerCase();
+    clearSearchBtn.classList.toggle("hidden", !q);
+    if (!q) {
+      searchResultsView.classList.add("hidden");
+      appRoot.classList.remove("hidden");
+      return;
+    }
+    renderSearchResults(q);
+  });
+  clearSearchBtn.addEventListener("click", () => {
+    globalSearch.value = "";
+    clearSearchBtn.classList.add("hidden");
+    searchResultsView.classList.add("hidden");
+    appRoot.classList.remove("hidden");
+  });
+
+  function renderSearchResults(q) {
+    appRoot.classList.add("hidden");
+    searchResultsView.classList.remove("hidden");
+    const hits = [];
+    DATA.chapters.forEach((ch, idx) => {
+      const plain = (ch.titleEn + " " + ch.titleAr + " " + ch.bodyHtml.replace(/<[^>]+>/g, " ")).toLowerCase();
+      if (plain.includes(q)) {
+        hits.push({
+          type: `Chapter ${ch.num}`,
+          title: state.hideAr ? ch.titleEn : `${ch.titleEn} — ${ch.titleAr}`,
+          action: () => setView("chapters", { chapterIdx: idx }),
+        });
+      }
+    });
+    DATA.mcqs.forEach((m) => {
+      const plain = (m.qHtml + " " + m.expEnHtml + " " + m.expArHtml).replace(/<[^>]+>/g, " ").toLowerCase();
+      if (plain.includes(q)) {
+        hits.push({
+          type: `MCQ Q${String(m.num).padStart(2, "0")}`,
+          title: m.qHtml.replace(/<[^>]+>/g, ""),
+          action: () => setView("quiz", { quizTab: "mcq" }),
+        });
+      }
+    });
+    DATA.tfs.forEach((tf) => {
+      const plain = (tf.stmtHtml + " " + tf.expEnHtml + " " + tf.expArHtml).replace(/<[^>]+>/g, " ").toLowerCase();
+      if (plain.includes(q)) {
+        hits.push({
+          type: `T/F ${String(tf.num).padStart(2, "0")}`,
+          title: tf.stmtHtml.replace(/<[^>]+>/g, ""),
+          action: () => setView("quiz", { quizTab: "tf" }),
+        });
+      }
+    });
+
+    if (!hits.length) {
+      searchResultsView.innerHTML = `<div class="card"><div class="card-title"><span>No results for "${escapeHtml(q)}"</span></div><p style="color:var(--muted);margin:0;">Try searching: PPC, Elasticity, Midpoint, Ceiling, Stage II, MC, or AFC.</p></div>`;
+      return;
+    }
+
+    searchResultsView.innerHTML = `
+      <div class="section-head">
+        <div>
+          <div class="sh-kicker">SEARCH RESULTS</div>
+          <div class="sh-title">Matching Items (${hits.length})</div>
+        </div>
+      </div>
+      <div class="c-stack" id="searchHitList"></div>`;
+    const list = document.getElementById("searchHitList");
+    hits.slice(0, 25).forEach((h) => {
+      const el = document.createElement("div");
+      el.className = "check-item";
+      el.innerHTML = `<div><span class="q-badge" style="margin-right:8px;">${escapeHtml(h.type)}</span><span>${escapeHtml(h.title.slice(0, 120))}</span></div><span class="check-open-btn">Open</span>`;
+      el.addEventListener("click", h.action);
+      list.appendChild(el);
+    });
+  }
+
+  // ==================== VIEW 1: OVERVIEW (KEEPS BILINGUAL EN + AR WELCOME!) ====================
+  function renderOverview() {
+    const checklistItems = [
+      ...DATA.chapters.map((ch, idx) => ({
+        key: ch.id,
+        titleEn: `Chapter ${ch.num}: ${ch.titleEn}`,
+        titleAr: ch.titleAr,
+        onOpen: () => setView("chapters", { chapterIdx: idx }),
+      })),
+      { key: "cheat", titleEn: "Master Formulas, Live Calculator & Top 12 Traps", titleAr: "ورقتا القوانين + حاسبة المرونات + أشهر 12 فخ", onOpen: () => setView("cheatsheet") },
+      { key: "quiz", titleEn: "Interactive Question Bank (52 MCQs + 44 T/F)", titleAr: "بنك الأسئلة التفاعلي بالتصحيح الفوري", onOpen: () => setView("quiz") },
+      { key: "mock", titleEn: "Full 60-Minute Mock Final Exam (40 Marks)", titleAr: "نموذج امتحان فاينال تجريبي بمؤقت حقيقي", onOpen: () => setView("mock") },
+    ];
+
+    appRoot.innerHTML = `
+      <div class="overview-scope">
+        <div class="page-hero">
+          <div class="hero-badges">
+            <span class="pill-blue">FIN101 • FUNDAMENTALS OF MICROECONOMICS</span>
+            <span class="pill-amber">INTERACTIVE STUDY HUB • LECT 1 → 13</span>
+          </div>
+          <h1>FIN101 Fundamentals of Microeconomics</h1>
+          <div class="hero-sub-en">Dr. Maha Asfour &amp; Dr. Rania Anis — English Primary + Arabic Study Explanations (Perfect Competition Excluded)</div>
+          <p class="hero-desc">All 18 course sources unified in one clean study platform: 6 chapter summaries with vector diagrams, <strong>interactive NotebookLM collapsible Mind Maps</strong>, a live Midpoint Elasticity Calculator, 96 auto-graded questions, and a 60-minute Mock Final Exam.</p>
+          <p class="hero-desc" dir="rtl" style="color:#A7B0C0;margin-top:6px;text-align:right;font-size:13px;">الدليل التفاعلي الشامل لمادة المايكروإيكونوميكس: شرح الفصول الـ 6 بالرسومات، <strong>خرائط ذهنية تفاعلية بتفتح وتتقفل بالضغط على السهم</strong>، حاسبة مرونات، بنك 96 سؤال، وامتحان تجريبي — تقدر تخفي الشرح العربي في أي وقت من الزرار فوق للتدريب إنجليزي صافي.</p>
+
+          <div class="counters-grid">
+            <div class="cnt-card"><div class="cnt-num">6 Chs</div><div class="cnt-title">Chapters &amp; Mind Maps</div><div class="cnt-sub">Lectures 1 → 13</div></div>
+            <div class="cnt-card"><div class="cnt-num">96 Qs</div><div class="cnt-title">Auto-Graded Quiz</div><div class="cnt-sub">52 MCQ + 44 T/F</div></div>
+            <div class="cnt-card"><div class="cnt-num">17 Prob</div><div class="cnt-title">Tables &amp; 9 Graphs</div><div class="cnt-sub">8 Problems + 9 Graphs</div></div>
+            <div class="cnt-card"><div class="cnt-num">60 Min</div><div class="cnt-title">Mock Final Exam</div><div class="cnt-sub">40 Marks Timed Test</div></div>
+          </div>
+
+          <div class="cta-row">
+            <button class="btn-primary" id="goMindMapsBtn">⑂ Open Interactive Mind Maps</button>
+            <button class="btn-secondary" id="goChaptersBtn">▤ Start Chapter 01</button>
+            <button class="btn-secondary" id="goQuizBtn">✓ Practice 96 Questions</button>
+            <button class="btn-secondary" id="goMockBtn">⏱ Start Mock Final Exam</button>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-title"><span>Interactive Study Tracker <span dir="rtl" style="color:var(--muted);font-weight:400;font-size:12.5px;margin-left:6px;">· خطة المذاكرة التفاعلية</span></span> <span class="tag">STUDY TRACKER</span></div>
+          <div class="check-grid" id="overviewChecklist"></div>
+        </div>
+
+        <div class="grid-3">
+          <div class="card" style="margin-bottom:0;">
+            <div class="card-title"><span>1. All 10 Lecture PDFs</span> <span class="tag">LECT 1–13</span></div>
+            <div style="font-size:12.5px;color:#CBD5E1;line-height:1.5;">Complete coverage from Scarcity &amp; PPC through Short-Run Costs (Lecture 13), with excluded Perfect Competition removed.</div>
+            <div dir="rtl" style="font-size:12px;color:#94A3B8;margin-top:5px;text-align:right;">ملخص كامل للمحاضرات من الندرة حتى تكاليف الأجل القصير بدون الأجزاء الملغية.</div>
+          </div>
+          <div class="card" style="margin-bottom:0;">
+            <div class="card-title"><span>2. Final Review Videos</span> <span class="tag">2 MP4s</span></div>
+            <div style="font-size:12.5px;color:#CBD5E1;line-height:1.5;">Dr. Maha Asfour &amp; Dr. Rania Anis exam rules built in — including <strong>50% graph + 50% written comment</strong> grading.</div>
+            <div dir="rtl" style="font-size:12px;color:#94A3B8;margin-top:5px;text-align:right;">كل تنبيهات الدكاترة في فيديوهات الفاينال مدمجة مع خطوات التعليق على الرسم.</div>
+          </div>
+          <div class="card" style="margin-bottom:0;">
+            <div class="card-title"><span>3. All 6 Revision Sheets</span> <span class="tag">MID 1 + 2 + FINAL</span></div>
+            <div style="font-size:12.5px;color:#CBD5E1;line-height:1.5;">Every Mid 1, Mid 2, and Final Revision question included with step-by-step vertical stacked-fraction explanations.</div>
+            <div dir="rtl" style="font-size:12px;color:#94A3B8;margin-top:5px;text-align:right;">كل أسئلة شيتات المراجعة وإجاباتها موجودة في بنك الأسئلة والمسائل بالخطوات.</div>
+          </div>
+        </div>
+      </div>`;
+
+    document.getElementById("goMindMapsBtn").addEventListener("click", () => setView("mindmaps"));
+    document.getElementById("goChaptersBtn").addEventListener("click", () => setView("chapters", { chapterIdx: 0 }));
+    document.getElementById("goQuizBtn").addEventListener("click", () => setView("quiz"));
+    document.getElementById("goMockBtn").addEventListener("click", () => setView("mock"));
+
+    const grid = document.getElementById("overviewChecklist");
+    checklistItems.forEach((item) => {
+      const isDone = !!state.completed[item.key];
+      const row = document.createElement("div");
+      row.className = "check-item" + (isDone ? " done" : "");
+      row.innerHTML = `
+        <div class="check-left">
+          <div class="check-box">${isDone ? "✓" : ""}</div>
+          <div>
+            <div style="font-size:13px;font-weight:700;color:var(--text-strong);">${item.titleEn}</div>
+            <div dir="rtl" style="font-size:11.5px;color:var(--muted);text-align:left;">${item.titleAr}</div>
+          </div>
+        </div>
+        <button class="check-open-btn" type="button">Open</button>`;
+      row.querySelector(".check-open-btn").addEventListener("click", (e) => {
+        e.stopPropagation();
+        item.onOpen();
+      });
+      row.addEventListener("click", () => {
+        state.completed[item.key] = !state.completed[item.key];
+        saveState();
+        updateProgressUI();
+        renderOverview();
+      });
+      grid.appendChild(row);
+    });
+  }
+
+  // ==================== VIEW 2: CHAPTERS (ENGLISH PRIMARY + OPTIONAL ARABIC) ====================
+  function renderChapters() {
+    const ch = DATA.chapters[state.chapterIdx];
+    const isDone = !!state.completed[ch.id];
+    const mmOpened = !!(state.openedMindMaps && state.openedMindMaps[ch.id]);
+    const hasNextCh = state.chapterIdx < DATA.chapters.length - 1;
+    const nextLabel = hasNextCh ? `Next Chapter (Ch ${DATA.chapters[state.chapterIdx + 1].num}) →` : "Formulas & Traps →";
+    const lockedLabel = hasNextCh ? `🔒 Next Chapter (Ch ${DATA.chapters[state.chapterIdx + 1].num})` : "🔒 Formulas & Traps";
+
+    appRoot.innerHTML = `
+      <div class="ch-tabs" id="chTabs">
+        ${DATA.chapters.map((c, i) => `<button class="ch-tab ${i === state.chapterIdx ? "active" : ""}" data-idx="${i}">Ch ${c.num}: ${c.titleEn.split(",")[0]}</button>`).join("")}
+      </div>
+
+      <div class="section-head">
+        <div>
+          <div class="sh-kicker">CHAPTER ${ch.num} • ${ch.lectures.toUpperCase()}</div>
+          <div class="sh-title">${ch.titleEn}</div>
+          <div class="ar-only" dir="rtl" style="font-size:12.5px;color:#94A3B8;margin-top:2px;text-align:left;">${ch.titleAr}</div>
+        </div>
+        <div id="chHeadStatus">${isDone ? `<span class="done-badge">✓ Completed</span>` : `<div class="sh-en">${ch.lectures}</div>`}</div>
+      </div>
+
+      <div class="ch-body">${ch.bodyHtml}</div>
+
+      <div class="self-check-card">
+        <div class="sc-head">
+          <strong>Chapter ${ch.num} Quick Self-Check • Active Recall</strong>
+          <button class="btn-secondary" id="toggleScAnsBtn" style="padding:5px 11px;font-size:12px;">Show Answers</button>
+        </div>
+        <div class="sc-q">☐ ${ch.selfCheck.q1}</div>
+        <div class="sc-q">☐ ${ch.selfCheck.q2}</div>
+        <div class="sc-ans hidden" id="scAnsBox">${escapeHtml(ch.selfCheck.answers)}</div>
+      </div>
+
+      <div class="bottom-nav-bar">
+        <button class="btn-secondary" id="prevChBtn" ${state.chapterIdx === 0 ? "disabled style='opacity:0.4;cursor:default;'" : ""}>← Previous Chapter</button>
+        <div class="bottom-nav-actions">
+          <button class="btn-secondary btn-done ${isDone ? "is-done" : ""}" id="markChDoneBtn">${isDone ? "✓ Completed" : "Mark Complete"}</button>
+          <button class="btn-primary" id="openChMmBtn">⑂ Open Ch ${ch.num} Mind Map →</button>
+          <button class="btn-secondary ${mmOpened ? "" : "btn-locked"}" id="nextChBtn" ${mmOpened ? "" : `disabled title="Open Ch ${ch.num} Mind Map first to unlock"`}>${mmOpened ? nextLabel : lockedLabel}</button>
+        </div>
+        ${mmOpened ? "" : `<div class="next-lock-note">🔒 Open Ch ${ch.num} Mind Map first to unlock ${hasNextCh ? `Chapter ${DATA.chapters[state.chapterIdx + 1].num}` : "Formulas & Traps"}<span class="ar-only" dir="rtl"> — افتح الخريطة الذهنية للشابتر أولاً لفتح الخطوة التالية</span></div>`}
+      </div>`;
+
+    document.querySelectorAll("#chTabs .ch-tab").forEach((b) => {
+      b.addEventListener("click", () => {
+        state.chapterIdx = Number(b.dataset.idx);
+        saveState();
+        renderChapters();
+        window.scrollTo({ top: 0, behavior: "smooth" });
+      });
+    });
+    document.getElementById("openChMmBtn").addEventListener("click", () => setView("mindmaps", { mindmapIdx: state.chapterIdx }));
+    document.getElementById("markChDoneBtn").addEventListener("click", (e) => {
+      const nextDone = !state.completed[ch.id];
+      state.completed[ch.id] = nextDone;
+      saveState();
+      updateProgressUI();
+      e.currentTarget.classList.toggle("is-done", nextDone);
+      e.currentTarget.textContent = nextDone ? "✓ Completed" : "Mark Complete";
+      const stEl = document.getElementById("chHeadStatus");
+      if (stEl) stEl.innerHTML = nextDone ? `<span class="done-badge">✓ Completed</span>` : `<div class="sh-en">${ch.lectures}</div>`;
+    });
+    document.getElementById("toggleScAnsBtn").addEventListener("click", (e) => {
+      const box = document.getElementById("scAnsBox");
+      const hidden = box.classList.toggle("hidden");
+      e.target.textContent = hidden ? "Show Answers" : "Hide Answers";
+    });
+    const prev = document.getElementById("prevChBtn");
+    const next = document.getElementById("nextChBtn");
+    if (state.chapterIdx > 0) prev.addEventListener("click", () => { state.chapterIdx--; saveState(); renderChapters(); window.scrollTo({ top: 0, behavior: "smooth" }); });
+    if (mmOpened) {
+      next.addEventListener("click", () => {
+        if (hasNextCh) {
+          state.chapterIdx++;
+          saveState();
+          renderChapters();
+          window.scrollTo({ top: 0, behavior: "smooth" });
+        } else {
+          setView("cheatsheet");
+        }
+      });
+    }
+  }
+
+  // ==================== VIEW 3: 1:1 NOTEBOOKLM INTERACTIVE MIND MAPS ====================
+  const SVG_NS = "http://www.w3.org/2000/svg";
+  let _mmMeasureCtx = null;
+  function measureMmText(str, font) {
+    if (!_mmMeasureCtx) {
+      const c = document.createElement("canvas");
+      _mmMeasureCtx = c.getContext("2d");
+    }
+    _mmMeasureCtx.font = font;
+    return _mmMeasureCtx.measureText(str).width;
+  }
+
+  function initMindMapExpandState(mmObj, mode = "default") {
+    const map = {};
+    function walk(node) {
+      if (mode === "all") map[node.id] = true;
+      else map[node.id] = node.depth === 0;
+      (node.children || []).forEach(walk);
+    }
+    walk(mmObj.tree);
+    mmExpanded[mmObj.id] = map;
+  }
+
+  function areAllExpanded(mmObj) {
+    const expMap = mmExpanded[mmObj.id] || {};
+    let hasCollapsedBranch = false;
+    function walk(node) {
+      if (node.children && node.children.length > 0) {
+        if (!expMap[node.id]) hasCollapsedBranch = true;
+        node.children.forEach(walk);
+      }
+    }
+    walk(mmObj.tree);
+    return !hasCollapsedBranch;
+  }
+
+  function formatNodeLines(node) {
+    const joined = node.en.join(" ").replace(/\s+/g, " ").trim();
+    const maxChars = node.depth < 3 ? 34 : 46;
+    if (joined.length <= maxChars) return [joined];
+    // Keep original line splits if clean, else wrap neatly
+    if (node.en.length <= 2 && node.en.every((l) => l.length <= maxChars + 6)) return node.en;
+    const words = joined.split(" ");
+    const lines = [];
+    let cur = "";
+    words.forEach((w) => {
+      if (cur && (cur.length + 1 + w.length) > maxChars) {
+        lines.push(cur);
+        cur = w;
+      } else {
+        cur = cur ? cur + " " + w : w;
+      }
+    });
+    if (cur) lines.push(cur);
+    return lines;
+  }
+
+  function computeNlmLayout(mmObj) {
+    if (!mmExpanded[mmObj.id]) initMindMapExpandState(mmObj, "default");
+    const expMap = mmExpanded[mmObj.id];
+    const padX = 18;
+    const circleGap = 10;
+    const circleR = 12;
+    const linkSpan = 72; // NotebookLM horizontal Bezier curve span
+    const showAr = !state.hideAr;
+
+    const visibleNodes = [];
+    const visibleLinks = [];
+    const visibleLeaves = [];
+
+    function measureNode(node) {
+      const lines = formatNodeLines(node);
+      const enSize = node.depth === 0 ? 16 : (node.depth === 1 ? 15 : (node.depth === 2 ? 14.2 : 13.5));
+      const arSize = 12;
+      const enFont = `500 ${enSize}px "Readex Pro", sans-serif`;
+      const arFont = `400 ${arSize}px "Readex Pro", sans-serif`;
+      const maxEnW = Math.max(...lines.map((l) => measureMmText(l, enFont)), 40);
+      const hasAr = showAr && !!node.ar;
+      const arW = hasAr ? Math.ceil(measureMmText(node.ar, arFont) * 1.1) : 0;
+      const textW = Math.ceil(Math.max(maxEnW, arW));
+      const rectW = textW + padX * 2;
+      const lineStep = enSize + 5;
+      const rectH = hasAr
+        ? Math.max(60, Math.round(22 + lines.length * lineStep + 21))
+        : Math.max(46, Math.round(22 + lines.length * lineStep));
+      const circleOffset = textW + padX + circleGap + circleR; // relative to node x (where text starts at x=0, rect starts at x=-18)
+      return { lines, enSize, arSize, hasAr, textW, rectW, rectH, lineStep, circleOffset };
+    }
+
+    // Build visible hierarchy
+    function build(node, parentItem, topBranchIdx) {
+      const hasChildren = !!(node.children && node.children.length > 0);
+      const isOpen = hasChildren && !!expMap[node.id];
+      const m = measureNode(node);
+      const item = {
+        node,
+        id: node.id,
+        depth: node.depth,
+        hasChildren,
+        isOpen,
+        parent: parentItem,
+        topBranchIdx,
+        ...m,
+        x: 0,
+        y: 0,
+        children: [],
+      };
+      visibleNodes.push(item);
+      if (isOpen) {
+        item.children = node.children.map((c, idx) => build(c, item, node.depth === 0 ? idx : topBranchIdx));
+        item.children.forEach((ch) => visibleLinks.push({ source: item, target: ch }));
+      } else {
+        visibleLeaves.push(item);
+      }
+      return item;
+    }
+
+    const rootItem = build(mmObj.tree, null, 0);
+
+    // Assign X per depth using max column width so each level aligns cleanly like NotebookLM
+    const maxRightByDepth = {};
+    visibleNodes.forEach((it) => {
+      const extent = it.hasChildren ? (it.circleOffset + circleR) : (it.textW + padX);
+      maxRightByDepth[it.depth] = Math.max(maxRightByDepth[it.depth] || 0, extent);
+    });
+    const colStartX = { 0: 0 };
+    for (let d = 1; d <= 4; d++) {
+      const prevMax = maxRightByDepth[d - 1] || 180;
+      colStartX[d] = colStartX[d - 1] + prevMax + linkSpan + padX;
+    }
+    visibleNodes.forEach((it) => { it.x = colStartX[it.depth] || 0; });
+
+    // Assign Y to leaves with generous NotebookLM breathing room
+    const leafGap = showAr ? 18 : 16;
+    const groupGap = showAr ? 28 : 24;
+    let curY = 0;
+    let prevGroup = null;
+    visibleLeaves.forEach((leaf) => {
+      if (prevGroup !== null) curY += leaf.topBranchIdx !== prevGroup ? groupGap : leafGap;
+      leaf.y = curY + leaf.rectH / 2;
+      curY += leaf.rectH;
+      prevGroup = leaf.topBranchIdx;
+    });
+
+    // Center parents over their children
+    function centerParents(it) {
+      if (it.children.length) {
+        it.children.forEach(centerParents);
+        it.y = (it.children[0].y + it.children[it.children.length - 1].y) / 2;
+      }
+    }
+    centerParents(rootItem);
+
+    // Fix any vertical overlap on internal levels
+    for (const d of [2, 1]) {
+      const levelArr = visibleNodes.filter((it) => it.depth === d);
+      for (let i = 1; i < levelArr.length; i++) {
+        const minY = levelArr[i - 1].y + levelArr[i - 1].rectH / 2 + levelArr[i].rectH / 2 + 14;
+        if (levelArr[i].y < minY) levelArr[i].y = minY;
+      }
+    }
+    if (rootItem.children.length) {
+      rootItem.y = (rootItem.children[0].y + rootItem.children[rootItem.children.length - 1].y) / 2;
+    }
+
+    // Center whole tree around y = 0 (like NotebookLM!)
+    const rootYOffset = rootItem.y;
+    let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
+    visibleNodes.forEach((it) => {
+      it.y -= rootYOffset;
+      minX = Math.min(minX, it.x - padX);
+      const rightEdge = it.hasChildren ? (it.x + it.circleOffset + circleR + 6) : (it.x + it.textW + padX);
+      maxX = Math.max(maxX, rightEdge);
+      minY = Math.min(minY, it.y - it.rectH / 2);
+      maxY = Math.max(maxY, it.y + it.rectH / 2);
+    });
+
+    return {
+      rootItem,
+      nodes: visibleNodes,
+      links: visibleLinks,
+      bounds: { minX, maxX, minY, maxY, w: maxX - minX, h: maxY - minY },
+    };
+  }
+
+  function nlmBezier(sx, sy, tx, ty) {
+    const mx = (sx + tx) / 2;
+    return `M ${sx.toFixed(1)} ${sy.toFixed(1)} C ${mx.toFixed(1)} ${sy.toFixed(1)}, ${mx.toFixed(1)} ${ty.toFixed(1)}, ${tx.toFixed(1)} ${ty.toFixed(1)}`;
+  }
+
+  function renderMindMaps() {
+    const mm = DATA.mindmaps[state.mindmapIdx];
+    const ch = DATA.chapters[state.mindmapIdx];
+    if (ch) {
+      if (!state.openedMindMaps) state.openedMindMaps = {};
+      if (!state.openedMindMaps[ch.id]) {
+        state.openedMindMaps[ch.id] = true;
+        saveState();
+      }
+    }
+    const isDone = !!(ch && state.completed[ch.id]);
+    const hasNextCh = state.mindmapIdx < DATA.chapters.length - 1;
+    const nextChObj = hasNextCh ? DATA.chapters[state.mindmapIdx + 1] : null;
+
+    appRoot.innerHTML = `
+      <div class="ch-tabs" id="mmTabs">
+        ${DATA.mindmaps.map((m, i) => `<button class="ch-tab ${i === state.mindmapIdx ? "active" : ""}" data-idx="${i}">Chapter ${m.num} Map</button>`).join("")}
+      </div>
+
+      <div class="section-head">
+        <div>
+          <div class="sh-kicker">INTERACTIVE NOTEBOOKLM MIND MAP • CHAPTER ${mm.num}</div>
+          <div class="sh-title">${mm.titleEn}</div>
+          <div class="ar-only" dir="rtl" style="font-size:12.5px;color:#94A3B8;margin-top:2px;text-align:left;">${mm.titleAr}</div>
+        </div>
+        <div class="sh-en">Click any node or &gt; arrow to expand</div>
+      </div>
+
+      <div class="mm-stage" id="mmStage" dir="ltr" tabindex="0" aria-label="Interactive mindmap tree">
+        <svg id="mmSvg" dir="ltr" direction="ltr" role="tree">
+          <g id="mmViewport">
+            <g id="mmLinksLayer"></g>
+            <g id="mmNodesLayer"></g>
+          </g>
+        </svg>
+
+        <div class="nlm-stage-hint">Click nodes or &lt; / &gt; to expand · Drag to pan · Scroll to zoom</div>
+
+        <div class="nlm-controls">
+          <button class="nlm-fab" id="mmToggleAllBtn" type="button" title="Expand all nodes" aria-label="Expand or collapse all nodes">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" id="mmToggleAllIco">
+              <polyline points="7 15 12 20 17 15"></polyline>
+              <polyline points="7 9 12 4 17 9"></polyline>
+            </svg>
+          </button>
+          <div class="nlm-zoom-pill">
+            <button class="nlm-zoom-btn" id="mmZoomIn" type="button" title="Zoom in" aria-label="Zoom in">+</button>
+            <button class="nlm-zoom-btn" id="mmZoomOut" type="button" title="Zoom out" aria-label="Zoom out">−</button>
+          </div>
+          <button class="nlm-fab" id="mmFitBtn" type="button" title="Fit & center view" aria-label="Fit view">
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="12" cy="12" r="3"></circle>
+              <path d="M12 2v3M12 19v3M2 12h3M19 12h3"></path>
+            </svg>
+          </button>
+          <button class="nlm-fab" id="mmDownloadBtn" type="button" title="Download mindmap as PNG" aria-label="Download mindmap as image">
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+              <polyline points="7 10 12 15 17 10"></polyline>
+              <line x1="12" y1="15" x2="12" y2="3"></line>
+            </svg>
+          </button>
+        </div>
+      </div>
+
+      <div class="bottom-nav-bar">
+        <button class="btn-secondary" id="backToChBtn">← Back to Chapter ${mm.num}</button>
+        <div class="bottom-nav-actions">
+          <button class="btn-secondary btn-done ${isDone ? "is-done" : ""}" id="mmMarkDoneBtn">${isDone ? "✓ Completed" : "Mark Complete"}</button>
+          <button class="btn-primary" id="mmNextChBtn">${hasNextCh ? `Next: Chapter ${nextChObj.num} →` : "Next: Formulas & Traps →"}</button>
+        </div>
+      </div>`;
+
+    document.querySelectorAll("#mmTabs .ch-tab").forEach((b) => {
+      b.addEventListener("click", () => {
+        state.mindmapIdx = Number(b.dataset.idx);
+        saveState();
+        renderMindMaps();
+      });
+    });
+    document.getElementById("backToChBtn").addEventListener("click", () => {
+      setView("chapters", { chapterIdx: state.mindmapIdx });
+    });
+    document.getElementById("mmMarkDoneBtn").addEventListener("click", (e) => {
+      if (!ch) return;
+      const nextDone = !state.completed[ch.id];
+      state.completed[ch.id] = nextDone;
+      saveState();
+      updateProgressUI();
+      e.currentTarget.classList.toggle("is-done", nextDone);
+      e.currentTarget.textContent = nextDone ? "✓ Completed" : "Mark Complete";
+    });
+    document.getElementById("mmNextChBtn").addEventListener("click", () => {
+      if (hasNextCh) {
+        setView("chapters", { chapterIdx: state.mindmapIdx + 1 });
+      } else {
+        setView("cheatsheet");
+      }
+    });
+
+    const stage = document.getElementById("mmStage");
+    const svgEl = document.getElementById("mmSvg");
+    const viewport = document.getElementById("mmViewport");
+    const linksLayer = document.getElementById("mmLinksLayer");
+    const nodesLayer = document.getElementById("mmNodesLayer");
+    const toggleAllBtn = document.getElementById("mmToggleAllBtn");
+    const toggleAllIco = document.getElementById("mmToggleAllIco");
+
+    const nodeEls = new Map();
+    const linkEls = new Map();
+    const prevPos = new Map();
+    let currentLayout = null;
+    let animFrame = null;
+    let camAnimFrame = null;
+
+    function applyTransform() {
+      viewport.setAttribute("transform", `translate(${mmTransform.x.toFixed(1)}, ${mmTransform.y.toFixed(1)}) scale(${mmTransform.scale.toFixed(3)})`);
+    }
+
+    function computeFitTransform(bounds) {
+      const rect = stage.getBoundingClientRect();
+      const sw = rect.width || 960;
+      const sh = rect.height || 580;
+      const padLeft = 42, padRight = 84, padY = 42;
+      const availW = Math.max(200, sw - padLeft - padRight);
+      const availH = Math.max(200, sh - padY * 2);
+      const sc = Math.max(0.45, Math.min(1.06, Math.min(availW / Math.max(bounds.w, 1), availH / Math.max(bounds.h, 1))));
+      const cx = bounds.minX + bounds.w / 2;
+      const cy = bounds.minY + bounds.h / 2;
+      return {
+        scale: sc,
+        x: (sw - 34) / 2 - cx * sc,
+        y: sh / 2 - cy * sc,
+      };
+    }
+
+    function animateCameraTo(target, duration = 420) {
+      if (camAnimFrame) cancelAnimationFrame(camAnimFrame);
+      if (duration <= 0) {
+        mmTransform = { ...target };
+        applyTransform();
+        return;
+      }
+      const start = { ...mmTransform };
+      const t0 = performance.now();
+      function step(now) {
+        const raw = Math.min(1, (now - t0) / duration);
+        const e = 1 - Math.pow(1 - raw, 3); // easeOutCubic
+        mmTransform.x = start.x + (target.x - start.x) * e;
+        mmTransform.y = start.y + (target.y - start.y) * e;
+        mmTransform.scale = start.scale + (target.scale - start.scale) * e;
+        applyTransform();
+        if (raw < 1) camAnimFrame = requestAnimationFrame(step);
+        else camAnimFrame = null;
+      }
+      camAnimFrame = requestAnimationFrame(step);
+    }
+
+    function syncToggleAllIcon() {
+      const allOpen = areAllExpanded(mm);
+      toggleAllBtn.title = allOpen ? "Collapse all nodes" : "Expand all nodes";
+      toggleAllIco.innerHTML = allOpen
+        ? `<polyline points="7 20 12 15 17 20"></polyline><polyline points="7 4 12 9 17 4"></polyline>`
+        : `<polyline points="7 15 12 20 17 15"></polyline><polyline points="7 9 12 4 17 9"></polyline>`;
+    }
+
+    function buildNodeElement(it) {
+      const g = document.createElementNS(SVG_NS, "g");
+      g.setAttribute("class", "nlm-node" + (!it.hasChildren && mmActiveLeaf === it.id ? " nlm-active" : ""));
+      g.setAttribute("data-depth", String(Math.min(it.depth, 3)));
+      g.setAttribute("data-node-id", it.id);
+      g.setAttribute("data-has-children", it.hasChildren ? "1" : "0");
+      g.setAttribute("role", "treeitem");
+
+      const rect = document.createElementNS(SVG_NS, "rect");
+      rect.setAttribute("rx", "8");
+      rect.setAttribute("ry", "8");
+      rect.setAttribute("x", "-18");
+      rect.setAttribute("y", (-it.rectH / 2).toFixed(1));
+      rect.setAttribute("width", String(it.rectW));
+      rect.setAttribute("height", String(it.rectH));
+      g.appendChild(rect);
+
+      const cx = (it.textW / 2).toFixed(1);
+      const arGap = 19;
+      const totalBlockH = (it.lines.length - 1) * it.lineStep + (it.hasAr ? arGap : 0);
+      const firstY = -totalBlockH / 2;
+      it.lines.forEach((line, idx) => {
+        const t = document.createElementNS(SVG_NS, "text");
+        t.setAttribute("x", cx);
+        t.setAttribute("y", (firstY + idx * it.lineStep).toFixed(1));
+        t.setAttribute("fill", "#FFFFFF");
+        t.setAttribute("font-size", String(it.enSize));
+        t.setAttribute("font-weight", "500");
+        t.setAttribute("text-anchor", "middle");
+        t.setAttribute("dominant-baseline", "central");
+        t.setAttribute("direction", "ltr");
+        t.setAttribute("unicode-bidi", "isolate");
+        t.textContent = line;
+        g.appendChild(t);
+      });
+      if (it.hasAr) {
+        const ta = document.createElementNS(SVG_NS, "text");
+        ta.setAttribute("class", "mm-ar-text");
+        ta.setAttribute("x", cx);
+        ta.setAttribute("y", (firstY + (it.lines.length - 1) * it.lineStep + arGap).toFixed(1));
+        ta.setAttribute("fill", "#D1DCE6");
+        ta.setAttribute("font-size", String(it.arSize));
+        ta.setAttribute("font-weight", "400");
+        ta.setAttribute("text-anchor", "middle");
+        ta.setAttribute("dominant-baseline", "central");
+        ta.setAttribute("direction", "rtl");
+        ta.setAttribute("unicode-bidi", "isolate");
+        ta.textContent = it.node.ar;
+        g.appendChild(ta);
+      }
+
+      if (it.hasChildren) {
+        const c = document.createElementNS(SVG_NS, "circle");
+        c.setAttribute("r", "12");
+        c.setAttribute("cx", String(it.circleOffset));
+        c.setAttribute("cy", "0");
+        c.setAttribute("data-toggle-id", it.id);
+        g.appendChild(c);
+
+        const sym = document.createElementNS(SVG_NS, "text");
+        sym.setAttribute("class", "nlm-expand-sym");
+        sym.setAttribute("x", String(it.circleOffset));
+        sym.setAttribute("y", "0.8");
+        sym.setAttribute("fill", "#FFFFFF");
+        sym.setAttribute("font-size", "17");
+        sym.setAttribute("font-weight", "400");
+        sym.setAttribute("text-anchor", "middle");
+        sym.setAttribute("dominant-baseline", "central");
+        sym.textContent = it.isOpen ? "<" : ">";
+        g.appendChild(sym);
+      }
+
+      g.addEventListener("click", (e) => {
+        e.stopPropagation();
+        if (it.hasChildren) {
+          mmExpanded[mm.id][it.id] = !mmExpanded[mm.id][it.id];
+          updateTree(it.id, true, true);
+        } else {
+          mmActiveLeaf = mmActiveLeaf === it.id ? null : it.id;
+          nodeEls.forEach((el, nid) => el.classList.toggle("nlm-active", nid === mmActiveLeaf));
+        }
+      });
+
+      return g;
+    }
+
+    function updateTree(originId = null, shouldFit = true, animate = true) {
+      if (animFrame) cancelAnimationFrame(animFrame);
+      const layout = computeNlmLayout(mm);
+      currentLayout = layout;
+      syncToggleAllIcon();
+
+      const newNodeMap = new Map(layout.nodes.map((it) => [it.id, it]));
+      const newLinkMap = new Map(layout.links.map((lk) => [`${lk.source.id}->${lk.target.id}`, lk]));
+
+      const fallbackOrigin = prevPos.get(originId) || prevPos.get(mm.tree.id) || { x: layout.rootItem.x, y: layout.rootItem.y, circleOffset: layout.rootItem.circleOffset };
+      const targetOrigin = newNodeMap.get(originId) || layout.rootItem;
+
+      // 1. Prepare animating nodes
+      const animNodes = [];
+      layout.nodes.forEach((it) => {
+        let el = nodeEls.get(it.id);
+        let from;
+        if (!el) {
+          el = buildNodeElement(it);
+          nodesLayer.appendChild(el);
+          nodeEls.set(it.id, el);
+          const parentPrev = (it.parent && prevPos.get(it.parent.id)) || fallbackOrigin;
+          from = { x: parentPrev.x + (parentPrev.circleOffset || 100) * 0.4, y: parentPrev.y, op: 0 };
+        } else {
+          const sym = el.querySelector(".nlm-expand-sym");
+          if (sym) sym.textContent = it.isOpen ? "<" : ">";
+          const p = prevPos.get(it.id) || { x: it.x, y: it.y };
+          from = { x: p.x, y: p.y, op: 1 };
+        }
+        animNodes.push({ id: it.id, el, from, to: { x: it.x, y: it.y, op: 1 }, removing: false, circleOffset: it.circleOffset });
+      });
+
+      // Exiting nodes retract cleanly into origin parent
+      const exitingNodeIds = [];
+      nodeEls.forEach((el, id) => {
+        if (!newNodeMap.has(id)) {
+          exitingNodeIds.push(id);
+          const p = prevPos.get(id) || { x: targetOrigin.x, y: targetOrigin.y };
+          animNodes.push({
+            id, el,
+            from: { x: p.x, y: p.y, op: 1 },
+            to: { x: targetOrigin.x + (targetOrigin.circleOffset || 100) * 0.35, y: targetOrigin.y, op: 0 },
+            removing: true,
+          });
+        }
+      });
+
+      // 2. Prepare animating links
+      const animLinks = [];
+      layout.links.forEach((lk) => {
+        const key = `${lk.source.id}->${lk.target.id}`;
+        let pathEl = linkEls.get(key);
+        const toPts = { sx: lk.source.x + lk.source.circleOffset, sy: lk.source.y, tx: lk.target.x - 18, ty: lk.target.y, op: 1 };
+        let fromPts;
+        if (!pathEl) {
+          pathEl = document.createElementNS(SVG_NS, "path");
+          pathEl.setAttribute("class", "nlm-link");
+          pathEl.setAttribute("data-depth", String(Math.min(lk.source.depth, 3)));
+          linksLayer.appendChild(pathEl);
+          linkEls.set(key, pathEl);
+          const sp = prevPos.get(lk.source.id) || fallbackOrigin;
+          const ox = sp.x + (sp.circleOffset || 0);
+          fromPts = { sx: ox, sy: sp.y, tx: ox, ty: sp.y, op: 0 };
+        } else {
+          const sp = prevPos.get(lk.source.id) || { x: lk.source.x, y: lk.source.y, circleOffset: lk.source.circleOffset };
+          const tp = prevPos.get(lk.target.id) || { x: lk.target.x, y: lk.target.y };
+          fromPts = { sx: sp.x + sp.circleOffset, sy: sp.y, tx: tp.x - 18, ty: tp.y, op: 1 };
+        }
+        animLinks.push({ key, el: pathEl, from: fromPts, to: toPts, removing: false });
+      });
+
+      const exitingLinkKeys = [];
+      linkEls.forEach((pathEl, key) => {
+        if (!newLinkMap.has(key)) {
+          exitingLinkKeys.push(key);
+          const [sid, tid] = key.split("->");
+          const sp = prevPos.get(sid) || { x: targetOrigin.x, y: targetOrigin.y, circleOffset: targetOrigin.circleOffset };
+          const tp = prevPos.get(tid) || { x: targetOrigin.x, y: targetOrigin.y };
+          const tx = targetOrigin.x + targetOrigin.circleOffset;
+          animLinks.push({
+            key, el: pathEl,
+            from: { sx: sp.x + sp.circleOffset, sy: sp.y, tx: tp.x - 18, ty: tp.y, op: 1 },
+            to: { sx: tx, sy: targetOrigin.y, tx, ty: targetOrigin.y, op: 0 },
+            removing: true,
+          });
+        }
+      });
+
+      // Save new positions for next animation
+      prevPos.clear();
+      layout.nodes.forEach((it) => prevPos.set(it.id, { x: it.x, y: it.y, circleOffset: it.circleOffset }));
+
+      const duration = animate ? 520 : 0;
+      const t0 = performance.now();
+
+      function drawFrame(now) {
+        const raw = duration <= 0 ? 1 : Math.min(1, (now - t0) / duration);
+        const e = raw < 0.5 ? 4 * raw * raw * raw : 1 - Math.pow(-2 * raw + 2, 3) / 2; // easeInOutCubic
+
+        animNodes.forEach((n) => {
+          const x = n.from.x + (n.to.x - n.from.x) * e;
+          const y = n.from.y + (n.to.y - n.from.y) * e;
+          const op = n.from.op + (n.to.op - n.from.op) * e;
+          n.el.setAttribute("transform", `translate(${x.toFixed(1)}, ${y.toFixed(1)})`);
+          n.el.setAttribute("opacity", op.toFixed(3));
+        });
+
+        animLinks.forEach((l) => {
+          const sx = l.from.sx + (l.to.sx - l.from.sx) * e;
+          const sy = l.from.sy + (l.to.sy - l.from.sy) * e;
+          const tx = l.from.tx + (l.to.tx - l.from.tx) * e;
+          const ty = l.from.ty + (l.to.ty - l.from.ty) * e;
+          const op = l.from.op + (l.to.op - l.from.op) * e;
+          l.el.setAttribute("d", nlmBezier(sx, sy, tx, ty));
+          l.el.setAttribute("opacity", op.toFixed(3));
+        });
+
+        if (raw < 1) {
+          animFrame = requestAnimationFrame(drawFrame);
+        } else {
+          animFrame = null;
+          exitingNodeIds.forEach((id) => {
+            const el = nodeEls.get(id);
+            if (el) el.remove();
+            nodeEls.delete(id);
+          });
+          exitingLinkKeys.forEach((key) => {
+            const el = linkEls.get(key);
+            if (el) el.remove();
+            linkEls.delete(key);
+          });
+        }
+      }
+
+      if (duration <= 0) drawFrame(t0);
+      else animFrame = requestAnimationFrame(drawFrame);
+
+      if (shouldFit) {
+        animateCameraTo(computeFitTransform(layout.bounds), animate ? 440 : 0);
+      }
+    }
+
+    // Drag to pan + 2-finger pinch zoom
+    const activePtrs = new Map();
+    let dragging = false, startX = 0, startY = 0, origX = 0, origY = 0, pinchStartDist = 0, pinchStartScale = 1;
+    stage.addEventListener("pointerdown", (e) => {
+      if (e.target.closest(".nlm-node") || e.target.closest(".nlm-controls")) return;
+      if (camAnimFrame) { cancelAnimationFrame(camAnimFrame); camAnimFrame = null; }
+      activePtrs.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      stage.setPointerCapture(e.pointerId);
+      if (activePtrs.size === 1) {
+        dragging = true; startX = e.clientX; startY = e.clientY; origX = mmTransform.x; origY = mmTransform.y;
+      } else if (activePtrs.size === 2) {
+        dragging = false;
+        const pts = Array.from(activePtrs.values());
+        pinchStartDist = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y) || 1;
+        pinchStartScale = mmTransform.scale;
+      }
+    });
+    stage.addEventListener("pointermove", (e) => {
+      if (!activePtrs.has(e.pointerId)) return;
+      activePtrs.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      if (activePtrs.size === 2) {
+        const pts = Array.from(activePtrs.values());
+        mmTransform.scale = Math.max(0.3, Math.min(2.2, pinchStartScale * (Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y) / pinchStartDist)));
+        applyTransform();
+      } else if (dragging) {
+        mmTransform.x = origX + (e.clientX - startX);
+        mmTransform.y = origY + (e.clientY - startY);
+        applyTransform();
+      }
+    });
+    const endPtr = (e) => { activePtrs.delete(e.pointerId); if (activePtrs.size < 2) dragging = false; };
+    stage.addEventListener("pointerup", endPtr);
+    stage.addEventListener("pointercancel", endPtr);
+
+    // Cursor-centered smooth wheel zoom
+    stage.addEventListener("wheel", (e) => {
+      e.preventDefault();
+      if (camAnimFrame) { cancelAnimationFrame(camAnimFrame); camAnimFrame = null; }
+      const rect = stage.getBoundingClientRect();
+      const mx = e.clientX - rect.left;
+      const my = e.clientY - rect.top;
+      const factor = e.deltaY < 0 ? 1.1 : 0.91;
+      const nextScale = Math.max(0.32, Math.min(2.2, mmTransform.scale * factor));
+      const ratio = nextScale / mmTransform.scale;
+      mmTransform.x = mx - (mx - mmTransform.x) * ratio;
+      mmTransform.y = my - (my - mmTransform.y) * ratio;
+      mmTransform.scale = nextScale;
+      applyTransform();
+    }, { passive: false });
+
+    // Floating NotebookLM controls
+    toggleAllBtn.addEventListener("click", (e) => {
+      e.stopPropagation();
+      const nextMode = areAllExpanded(mm) ? "collapse" : "all";
+      initMindMapExpandState(mm, nextMode);
+      updateTree(mm.tree.id, true, true);
+    });
+    function zoomByCenter(factor) {
+      const rect = stage.getBoundingClientRect();
+      const cx = rect.width / 2, cy = rect.height / 2;
+      const nextScale = Math.max(0.32, Math.min(2.2, mmTransform.scale * factor));
+      const ratio = nextScale / mmTransform.scale;
+      animateCameraTo({
+        scale: nextScale,
+        x: cx - (cx - mmTransform.x) * ratio,
+        y: cy - (cy - mmTransform.y) * ratio,
+      }, 220);
+    }
+    document.getElementById("mmZoomIn").addEventListener("click", (e) => { e.stopPropagation(); zoomByCenter(1.22); });
+    document.getElementById("mmZoomOut").addEventListener("click", (e) => { e.stopPropagation(); zoomByCenter(0.82); });
+    document.getElementById("mmFitBtn").addEventListener("click", (e) => {
+      e.stopPropagation();
+      if (currentLayout) animateCameraTo(computeFitTransform(currentLayout.bounds), 320);
+    });
+
+    // Download PNG (just like NotebookLM's download button!)
+    document.getElementById("mmDownloadBtn").addEventListener("click", (e) => {
+      e.stopPropagation();
+      if (!currentLayout) return;
+      const b = currentLayout.bounds;
+      const pad = 40;
+      const expW = Math.ceil(b.w + pad * 2);
+      const expH = Math.ceil(b.h + pad * 2);
+      const clone = svgEl.cloneNode(true);
+      clone.setAttribute("xmlns", SVG_NS);
+      clone.setAttribute("width", String(expW));
+      clone.setAttribute("height", String(expH));
+      clone.setAttribute("viewBox", `${(b.minX - pad).toFixed(1)} ${(b.minY - pad).toFixed(1)} ${expW} ${expH}`);
+      const vp = clone.querySelector("#mmViewport");
+      if (vp) vp.setAttribute("transform", "translate(0,0) scale(1)");
+
+      const styleTag = document.createElementNS(SVG_NS, "style");
+      styleTag.textContent = `
+        svg { background: #22262b; font-family: "Readex Pro", system-ui, sans-serif; }
+        .nlm-link { fill: none; stroke-width: 2px; stroke-linecap: round; }
+        .nlm-link[data-depth="0"] { stroke: #9aa4f4; }
+        .nlm-link[data-depth="1"] { stroke: #9fb9d6; }
+        .nlm-link[data-depth="2"] { stroke: #87c5b8; }
+        .nlm-link[data-depth="3"] { stroke: #82d3a1; }
+        .nlm-node[data-depth="0"] rect, .nlm-node[data-depth="0"] circle { fill: #4e5166; }
+        .nlm-node[data-depth="1"] rect, .nlm-node[data-depth="1"] circle { fill: #424b54; }
+        .nlm-node[data-depth="2"] rect, .nlm-node[data-depth="2"] circle { fill: #31423e; }
+        .nlm-node[data-depth="3"] rect, .nlm-node[data-depth="3"] circle { fill: #365241; }
+      `;
+      clone.insertBefore(styleTag, clone.firstChild);
+      const bgRect = document.createElementNS(SVG_NS, "rect");
+      bgRect.setAttribute("x", String(b.minX - pad));
+      bgRect.setAttribute("y", String(b.minY - pad));
+      bgRect.setAttribute("width", String(expW));
+      bgRect.setAttribute("height", String(expH));
+      bgRect.setAttribute("fill", "#22262b");
+      clone.insertBefore(bgRect, vp);
+
+      const svgBlob = new Blob([new XMLSerializer().serializeToString(clone)], { type: "image/svg+xml;charset=utf-8" });
+      const url = URL.createObjectURL(svgBlob);
+      const img = new Image();
+      img.onload = () => {
+        const dpr = 2;
+        const canvas = document.createElement("canvas");
+        canvas.width = expW * dpr;
+        canvas.height = expH * dpr;
+        const ctx = canvas.getContext("2d");
+        ctx.scale(dpr, dpr);
+        ctx.fillStyle = "#22262b";
+        ctx.fillRect(0, 0, expW, expH);
+        ctx.drawImage(img, 0, 0, expW, expH);
+        URL.revokeObjectURL(url);
+        const a = document.createElement("a");
+        a.download = `FIN101-Chapter-${mm.num}-MindMap.png`;
+        a.href = canvas.toDataURL("image/png");
+        a.click();
+      };
+      img.src = url;
+    });
+
+    // Initial crisp render (Root open, Level 1 collapsed, centered like NotebookLM!)
+    updateTree(mm.tree.id, true, false);
+  }
+
+  // ==================== VIEW 4: CHEAT SHEET & LIVE MIDPOINT CALCULATOR ====================
+  function renderCheatSheet() {
+    appRoot.innerHTML = `
+      <div class="section-head">
+        <div>
+          <div class="sh-kicker">CHEAT SHEET • LIVE CALCULATOR • TOP 12 EXAM TRAPS</div>
+          <div class="sh-title">Master Formula Bank, Midpoint Calculator &amp; Top 12 Traps</div>
+          <div class="ar-only" dir="rtl" style="font-size:12.5px;color:#94A3B8;margin-top:2px;text-align:left;">ورقة القوانين الذهبية وحاسبة المرونات وأشهر 12 فخ بالامتحان</div>
+        </div>
+        <div class="sh-en">Stacked Formulas + Midpoint Tool<br>+ Myth vs. Reality Traps Matrix</div>
+      </div>
+
+      <div class="calc-card">
+        <div class="card-title" style="margin-bottom:6px;border-bottom:none;padding-bottom:0;">
+          <span>Live Midpoint Elasticity Calculator <span class="ar-only" dir="rtl" style="color:var(--muted);font-weight:400;font-size:12px;margin-left:6px;">· حاسبة المرونات الفورية</span></span>
+          <span class="tag">INTERACTIVE TOOL</span>
+        </div>
+        <div class="calc-grid">
+          <div class="calc-field">
+            <label>Elasticity Type</label>
+            <select id="calcType">
+              <option value="PED">PED (Own Price)</option>
+              <option value="IED">IED (Income)</option>
+              <option value="CPED">CPED (Cross Price)</option>
+              <option value="PES">PES (Supply)</option>
+            </select>
+          </div>
+          <div class="calc-field"><label id="lblX1">P₁ (Old Price)</label><input type="number" step="any" id="calcX1" value="5" /></div>
+          <div class="calc-field"><label id="lblX2">P₂ (New Price)</label><input type="number" step="any" id="calcX2" value="4.5" /></div>
+          <div class="calc-field"><label>Q₁ (Old Qty)</label><input type="number" step="any" id="calcQ1" value="100" /></div>
+          <div class="calc-field"><label>Q₂ (New Qty)</label><input type="number" step="any" id="calcQ2" value="120" /></div>
+        </div>
+        <div class="calc-result" id="calcOutput"></div>
+        <div class="calc-presets">
+          <button class="mm-btn" data-preset="pizza">Pizza PED (Final Rev)</button>
+          <button class="mm-btn" data-preset="carrot">Carrot IED (Mid 2)</button>
+          <button class="mm-btn" data-preset="sony">Sony / Panasonic CPED</button>
+          <button class="mm-btn" data-preset="supply">Supply Elasticity PES</button>
+        </div>
+      </div>
+
+      <div class="ch-body">${DATA.cheatA}</div>
+      <div class="ch-body" style="margin-top:16px;">${DATA.cheatB}</div>`;
+
+    const sel = document.getElementById("calcType");
+    const x1El = document.getElementById("calcX1");
+    const x2El = document.getElementById("calcX2");
+    const q1El = document.getElementById("calcQ1");
+    const q2El = document.getElementById("calcQ2");
+    const out = document.getElementById("calcOutput");
+
+    function updateCalc() {
+      const typ = sel.value;
+      document.getElementById("lblX1").textContent = typ === "IED" ? "I₁ (Old Income)" : (typ === "CPED" ? "Py₁ (Other P₁)" : "P₁ (Old Price)");
+      document.getElementById("lblX2").textContent = typ === "IED" ? "I₂ (New Income)" : (typ === "CPED" ? "Py₂ (Other P₂)" : "P₂ (New Price)");
+
+      const x1 = parseFloat(x1El.value), x2 = parseFloat(x2El.value);
+      const q1 = parseFloat(q1El.value), q2 = parseFloat(q2El.value);
+      if ([x1, x2, q1, q2].some(isNaN) || x2 === x1 || (q1 + q2) === 0) {
+        out.innerHTML = `<span style="color:var(--coral);">Enter two distinct prices/incomes and positive quantities to calculate.</span>`;
+        return;
+      }
+      const dq = q2 - q1, dx = x2 - x1, sx = x1 + x2, sq = q1 + q2;
+      const val = (dq / dx) * (sx / sq);
+      const valStr = (val > 0 ? "+" : "") + val.toFixed(2);
+
+      let badge = "", enNote = "", arNote = "";
+      if (typ === "PED") {
+        const av = Math.abs(val), tr1 = x1 * q1, tr2 = x2 * q2;
+        if (av > 1.001) {
+          badge = `<span class="b-pill b-info">Elastic (|PED| = ${av.toFixed(2)} &gt; 1)</span>`;
+          enNote = `Elastic demand: Price and Total Revenue move in OPPOSITE directions (TR: $${tr1.toFixed(0)} → $${tr2.toFixed(0)}).`;
+          arNote = `طلب مرن: الإيراد الكلي تغيّر من $${tr1.toFixed(0)} إلى $${tr2.toFixed(0)} (علاقة عكسية مع السعر).`;
+        } else if (av < 0.999) {
+          badge = `<span class="b-pill b-warn">Inelastic (|PED| = ${av.toFixed(2)} &lt; 1)</span>`;
+          enNote = `Inelastic demand: Price and Total Revenue move in the SAME direction (TR: $${tr1.toFixed(0)} → $${tr2.toFixed(0)}).`;
+          arNote = `طلب غير مرن: الإيراد الكلي تغيّر من $${tr1.toFixed(0)} إلى $${tr2.toFixed(0)} (علاقة طردية مع السعر).`;
+        } else {
+          badge = `<span class="b-pill b-up">Unit Elastic (|PED| = 1)</span>`;
+          enNote = `Unit elastic demand: Total Revenue stays constant at $${tr1.toFixed(0)}.`;
+          arNote = `مرونة أحادية: الإيراد الكلي ثابت عند $${tr1.toFixed(0)}.`;
+        }
+      } else if (typ === "IED") {
+        if (val < 0) { badge = `<span class="b-pill b-down">Inferior Good (&lt; 0)</span>`; enNote = "Negative IED ⇒ Inferior good (demand falls as income rises)."; arNote = "سالبة ← سلعة رديئة (الطلب عليها يقل لما الدخل يزيد)."; }
+        else if (val <= 1) { badge = `<span class="b-pill b-info">Normal Necessity (0 &lt; IED &lt; 1)</span>`; enNote = "Positive IED between 0 and 1 ⇒ Normal Necessity good."; arNote = "موجبة وأقل من 1 ← سلعة عادية ضرورية."; }
+        else { badge = `<span class="b-pill b-up">Normal Luxury (&gt; 1)</span>`; enNote = "Positive IED > 1 ⇒ Normal Luxury good."; arNote = "موجبة وأكبر من 1 ← سلعة عادية كمالية."; }
+      } else if (typ === "CPED") {
+        if (val > 0) { badge = `<span class="b-pill b-up">Substitutes (+)</span>`; enNote = "Positive CPED ⇒ Substitutes."; arNote = "موجبة ← سلعتان بديلتان (Substitutes)."; }
+        else if (val < 0) { badge = `<span class="b-pill b-down">Complements (−)</span>`; enNote = "Negative CPED ⇒ Complements."; arNote = "سالبة ← سلعتان مكملتان (Complements)."; }
+        else { badge = `<span class="b-pill b-warn">Unrelated (0)</span>`; enNote = "Zero CPED ⇒ Unrelated / Independent goods."; arNote = "صفر ← سلعتان مستقلتان تماماً."; }
+      } else {
+        if (val > 1.001) { badge = `<span class="b-pill b-up">Elastic Supply (&gt; 1)</span>`; enNote = "Elastic supply (storable / long run)."; arNote = "عرض مرن (سلع صناعية قابلة للتخزين / أجل طويل)."; }
+        else if (val < 0.999) { badge = `<span class="b-pill b-warn">Inelastic Supply (&lt; 1)</span>`; enNote = "Inelastic supply (perishable / short run)."; arNote = "عرض غير مرن (سلع زراعية سريعة التلف / أجل قصير)."; }
+        else { badge = `<span class="b-pill b-info">Unit Elastic Supply (= 1)</span>`; enNote = "Unit elastic supply (ray through the origin)."; arNote = "عرض أحادي المرونة (يمر بنقطة الأصل)."; }
+      }
+
+      out.innerHTML = `
+        <div>
+          <span class="f-pill">${typ} = <span class="frac"><span class="num">${dq}</span><span class="den">${dx}</span></span> × <span class="frac"><span class="num">${sx}</span><span class="den">${sq}</span></span> = <strong>${valStr}</strong></span>
+          <div style="font-size:12.5px;color:#CBD5E1;margin-top:6px;">${enNote}</div>
+          <div class="ar-line" style="direction:rtl;text-align:right;font-size:12.5px;color:#A7B0C0;margin-top:3px;">${arNote}</div>
+        </div>
+        <div>${badge}</div>`;
+    }
+
+    [sel, x1El, x2El, q1El, q2El].forEach((el) => el.addEventListener("input", updateCalc));
+    document.querySelectorAll("[data-preset]").forEach((b) => {
+      b.addEventListener("click", () => {
+        const p = b.dataset.preset;
+        if (p === "pizza") { sel.value = "PED"; x1El.value = 5; x2El.value = 4.5; q1El.value = 100; q2El.value = 120; }
+        if (p === "carrot") { sel.value = "IED"; x1El.value = 3000; x2El.value = 5000; q1El.value = 15; q2El.value = 10; }
+        if (p === "sony") { sel.value = "CPED"; x1El.value = 2000; x2El.value = 1500; q1El.value = 2800; q2El.value = 1900; }
+        if (p === "supply") { sel.value = "PES"; x1El.value = 10; x2El.value = 14; q1El.value = 50; q2El.value = 70; }
+        updateCalc();
+      });
+    });
+    updateCalc();
+  }
+
+  // ==================== VIEW 5: INTERACTIVE QUIZ (52 MCQ + 44 T/F) ====================
+  function renderQuiz() {
+    const isMcq = state.quizTab === "mcq";
+    const list = isMcq ? DATA.mcqs : DATA.tfs;
+    const ansMap = isMcq ? state.mcqAnswers : state.tfAnswers;
+
+    let okCount = 0, badCount = 0;
+    list.forEach((item) => {
+      const u = ansMap[item.num];
+      if (u !== undefined) {
+        const right = isMcq ? u === item.answer : u === item.isTrue;
+        if (right) okCount++; else badCount++;
+      }
+    });
+    const remCount = list.length - okCount - badCount;
+
+    const filtered = list.filter((item) => {
+      const u = ansMap[item.num];
+      if (state.quizFilter === "unanswered") return u === undefined;
+      if (state.quizFilter === "wrong") return u !== undefined && (isMcq ? u !== item.answer : u !== item.isTrue);
+      return true;
+    });
+
+    appRoot.innerHTML = `
+      <div class="section-head">
+        <div>
+          <div class="sh-kicker">INTERACTIVE QUESTION BANK • INSTANT FEEDBACK</div>
+          <div class="sh-title">Active-Recall Question Bank (52 MCQs + 44 True / False)</div>
+          <div class="ar-only" dir="rtl" style="font-size:12.5px;color:#94A3B8;margin-top:2px;text-align:left;">اختر الإجابة وشوف التصحيح والشرح فوراً</div>
+        </div>
+        <div class="sh-en">Progress Saved Automatically<br>Click Any Option to Test Yourself</div>
+      </div>
+
+      <div class="ch-tabs">
+        <button class="ch-tab ${isMcq ? "active" : ""}" id="tabMcq">52 Multiple Choice (MCQ)</button>
+        <button class="ch-tab ${!isMcq ? "active" : ""}" id="tabTf">44 True / False</button>
+      </div>
+
+      <div class="quiz-bar">
+        <div class="quiz-stats">
+          <span class="q-stat ok">✓ Correct: ${okCount}</span>
+          <span class="q-stat bad">✗ Wrong: ${badCount}</span>
+          <span class="q-stat rem">Left: ${remCount}</span>
+        </div>
+        <div class="mm-btn-group">
+          <button class="mm-btn ${state.quizFilter === "all" ? "primary" : ""}" data-qf="all">All (${list.length})</button>
+          <button class="mm-btn ${state.quizFilter === "unanswered" ? "primary" : ""}" data-qf="unanswered">Unanswered (${remCount})</button>
+          <button class="mm-btn ${state.quizFilter === "wrong" ? "primary" : ""}" data-qf="wrong">Wrong (${badCount})</button>
+          <button class="mm-btn" id="resetQuizBtn">Reset</button>
+        </div>
+      </div>
+
+      <div class="q-list" id="quizList"></div>`;
+
+    document.getElementById("tabMcq").addEventListener("click", () => { state.quizTab = "mcq"; state.quizFilter = "all"; saveState(); renderQuiz(); });
+    document.getElementById("tabTf").addEventListener("click", () => { state.quizTab = "tf"; state.quizFilter = "all"; saveState(); renderQuiz(); });
+    document.querySelectorAll("[data-qf]").forEach((b) => {
+      b.addEventListener("click", () => { state.quizFilter = b.dataset.qf; saveState(); renderQuiz(); });
+    });
+    document.getElementById("resetQuizBtn").addEventListener("click", () => {
+      if (isMcq) state.mcqAnswers = {}; else state.tfAnswers = {};
+      saveState();
+      renderQuiz();
+    });
+
+    const container = document.getElementById("quizList");
+    if (!filtered.length) {
+      container.innerHTML = `<div class="card" style="text-align:center;color:var(--muted);">No questions match this filter right now.</div>`;
+      return;
+    }
+
+    filtered.forEach((item) => {
+      const u = ansMap[item.num];
+      const answered = u !== undefined;
+      const isRight = answered && (isMcq ? u === item.answer : u === item.isTrue);
+      const card = document.createElement("div");
+      card.className = "quiz-card" + (answered ? (isRight ? " answered-ok" : " answered-bad") : "");
+
+      if (isMcq) {
+        const longOpt = item.options.some((o) => o.html.replace(/<[^>]+>/g, "").length > 42);
+        const statusPrefix = answered ? (isRight ? "✓ Correct — " : `✗ You picked ${u} • Correct `) : "";
+        card.innerHTML = `
+          <div class="quiz-head"><span class="q-badge">Q${String(item.num).padStart(2, "0")}</span><span class="q-tag-txt">${escapeHtml(item.tag)}</span></div>
+          <div class="quiz-stem">${item.qHtml}</div>
+          ${item.extraHtml ? `<div class="quiz-extra">${item.extraHtml}</div>` : ""}
+          <div class="opt-grid ${longOpt ? "single-col" : ""}">
+            ${item.options.map((o) => {
+              let cls = "";
+              if (answered) {
+                if (o.letter === u && isRight) cls = "selected-ok";
+                else if (o.letter === u && !isRight) cls = "selected-bad";
+                else if (o.letter === item.answer) cls = "reveal-ok";
+              }
+              return `<button class="opt-btn ${cls}" data-pick="${o.letter}"><span class="opt-circle">${o.letter}</span><span>${o.html}</span></button>`;
+            }).join("")}
+          </div>
+          ${!answered ? `<button class="peek-btn">Peek at Answer &amp; Explanation</button>` : ""}
+          <div class="exp-drawer ${answered ? "" : "hidden"}">
+            <div class="exp-ans">${statusPrefix}Answer: ${item.answer}</div>
+            <div>${item.expEnHtml}</div>
+            ${item.expArHtml ? `<div class="ar-line">${item.expArHtml}</div>` : ""}
+          </div>`;
+
+        card.querySelectorAll("[data-pick]").forEach((btn) => {
+          btn.addEventListener("click", () => {
+            state.mcqAnswers[item.num] = btn.dataset.pick;
+            saveState();
+            renderQuiz();
+          });
+        });
+      } else {
+        const statusPrefix = answered ? (isRight ? "✓ Correct — " : "✗ Incorrect • Correct ") : "";
+        card.innerHTML = `
+          <div class="quiz-head"><span class="q-badge">T/F ${String(item.num).padStart(2, "0")}</span><span class="q-tag-txt">${escapeHtml(item.tag)}</span></div>
+          <div class="quiz-stem">${item.stmtHtml}</div>
+          <div class="tf-btn-row">
+            <button class="tf-btn ${answered ? (u === true ? (isRight ? "selected-ok" : "selected-bad") : (item.isTrue ? "reveal-ok" : "")) : ""}" data-tf="true">True ✓</button>
+            <button class="tf-btn ${answered ? (u === false ? (isRight ? "selected-ok" : "selected-bad") : (!item.isTrue ? "reveal-ok" : "")) : ""}" data-tf="false">False ✗</button>
+          </div>
+          ${!answered ? `<button class="peek-btn">Peek at Answer &amp; Explanation</button>` : ""}
+          <div class="exp-drawer ${answered ? "" : "hidden"}">
+            <div class="exp-ans">${statusPrefix}Answer: ${item.isTrue ? "True" : "False"}</div>
+            <div>${item.expEnHtml}</div>
+            ${item.expArHtml ? `<div class="ar-line">${item.expArHtml}</div>` : ""}
+          </div>`;
+
+        card.querySelectorAll("[data-tf]").forEach((btn) => {
+          btn.addEventListener("click", () => {
+            state.tfAnswers[item.num] = btn.dataset.tf === "true";
+            saveState();
+            renderQuiz();
+          });
+        });
+      }
+
+      const peek = card.querySelector(".peek-btn");
+      if (peek) {
+        peek.addEventListener("click", () => {
+          card.querySelector(".exp-drawer").classList.toggle("hidden");
+        });
+      }
+      container.appendChild(card);
+    });
+  }
+
+  // ==================== VIEW 6: PROBLEMS, TABLES & 9 GRAPHS ====================
+  function renderProblems() {
+    appRoot.innerHTML = `
+      <div class="section-head">
+        <div>
+          <div class="sh-kicker">WRITTEN EXAM PRACTICE • TABLES, ELASTICITY &amp; 9 GRAPHS</div>
+          <div class="sh-title">Written Exam Bank: Production/Cost Tables, Elasticity &amp; 9 Graphs</div>
+          <div class="ar-only" dir="rtl" style="font-size:12.5px;color:#94A3B8;margin-top:2px;text-align:left;">بنك المسائل المقالية وجداول الإنتاج والتكاليف ورسومات التوازن</div>
+        </div>
+        <button class="btn-secondary" id="toggleProbSolBtn">${state.hideProbSols ? "Show All Solutions" : "Practice Mode (Blur Solutions)"}</button>
+      </div>
+      <div class="ch-body ${state.hideProbSols ? "hide-sols" : ""}" id="probWrap">${DATA.problemsHtml}</div>`;
+
+    document.getElementById("toggleProbSolBtn").addEventListener("click", () => {
+      state.hideProbSols = !state.hideProbSols;
+      saveState();
+      renderProblems();
+    });
+  }
+
+  // ==================== VIEW 7: FULL 60-MIN MOCK FINAL EXAM ====================
+  function formatClock(sec) {
+    const m = Math.floor(sec / 60), s = sec % 60;
+    return `${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`;
+  }
+
+  function renderMockExam() {
+    let objScore = 0;
+    if (state.mockGraded) {
+      DATA.mock.mcqs.forEach((m) => { if (state.mockMcq[m.num] === m.answer) objScore++; });
+      DATA.mock.tfs.forEach((tf) => { if (state.mockTf[tf.num] === tf.isTrue) objScore++; });
+    }
+
+    appRoot.innerHTML = `
+      <div class="section-head">
+        <div>
+          <div class="sh-kicker">FULL 60-MINUTE MOCK FINAL EXAM • 40 MARKS</div>
+          <div class="sh-title">Full 60-Minute Mock Final Exam — Real Exam Simulation</div>
+          <div class="ar-only" dir="rtl" style="font-size:12.5px;color:#94A3B8;margin-top:2px;text-align:left;">نموذج امتحان فاينال تجريبي كامل — بروفة حقيقية قبل اللجنة</div>
+        </div>
+        <div class="sh-en">Objective (16 Marks Auto-Graded)<br>+ Written Rubric (24 Marks) = 40 Marks</div>
+      </div>
+
+      <div class="timer-bar">
+        <div style="display:flex;align-items:center;gap:14px;">
+          <span class="timer-clock" id="mockClock">${formatClock(timerSeconds)}</span>
+          <span style="font-size:12.5px;color:var(--muted);">60-Minute Exam Countdown Timer</span>
+        </div>
+        <div class="mm-btn-group">
+          <button class="btn-primary" id="startTimerBtn">${timerRunning ? "Pause Timer" : "Start Timer"}</button>
+          <button class="btn-secondary" id="resetMockBtn">Reset Exam</button>
+        </div>
+      </div>
+
+      ${state.mockGraded ? `
+        <div class="mock-score-banner">
+          <strong>Objective Section Score (MCQ + T/F): ${objScore} / 16</strong>
+          <span style="color:var(--muted);margin-left:10px;">— Review your answers below and check the 24-mark Written Rubric to compute your total / 40.</span>
+        </div>` : ""}
+
+      <div class="card card-ltr">
+        <div class="card-title"><span>Section A: Multiple Choice Questions (8 Marks)</span> <span class="tag">8 MCQs</span></div>
+        <div class="q-list" id="mockMcqList"></div>
+      </div>
+
+      <div class="card card-ltr">
+        <div class="card-title"><span>Section B: True or False (8 Marks)</span> <span class="tag">8 T/F</span></div>
+        <div class="q-list" id="mockTfList"></div>
+      </div>
+
+      <div style="text-align:center;margin:16px 0;">
+        <button class="btn-primary" id="gradeMockBtn" style="padding:11px 28px;font-size:14px;">✓ Grade Objective Section</button>
+      </div>
+
+      <div class="card card-ltr">
+        <div class="card-title"><span>Section C, D &amp; E: Written Section (24 Marks — Table + 2 Elasticity + 2 Graphs)</span> <span class="tag">24 MARKS</span></div>
+        <div class="c-stack">
+          <div class="c-box">
+            <div class="c-en"><strong>Section C (8 Marks — Short-Run Cost Table):</strong> Given Q=0 (TVC=0, TC=60); Q=1 (TVC=30); Q=2 (TC=110); Q=3 (AVC=30); Q=4 (MC=50). Compute TFC, TVC, TC, AFC, AVC, ATC, and MC for all rows!</div>
+            <div class="c-ar">أكمل جدول التكاليف القصيرة بالكامل في ورقة خارجية ثم افتح نموذج الحل تحت.</div>
+          </div>
+          <div class="c-box">
+            <div class="c-en"><strong>Section D (8 Marks — Elasticity):</strong> (D1) Headphones P drops $40 → $30, Qd rises 100 → 140. Find Midpoint PED, classify, and state TR effect. (D2) Income +20% ⇒ Organic juice +30%, Instant noodles −10%. Find both IEDs &amp; classify.</div>
+            <div class="c-ar">احسب مرونة الطلب السعرية بقانون المنتصف ومرونة الدخل للنسب المئوية مع تصنيف كل سلعة.</div>
+          </div>
+          <div class="c-box">
+            <div class="c-en"><strong>Section E (8 Marks — Show Graphically + Full Comment):</strong> (E1) Lower battery manufacturing costs in Electric Cars market. (E2) Study shows almonds boost memory WHILE drought destroys almond farms.</div>
+            <div class="c-ar">ارسم المنحنيات بالمحاور والأسهم واكتب التعليق الكامل على أثر سعر وكمية التوازن.</div>
+          </div>
+        </div>
+        <button class="btn-secondary" id="toggleWrittenKeyBtn" style="margin-top:12px;">Show Written Model Answers (C, D, E)</button>
+        <div class="sc-ans hidden" id="writtenKeyBox">
+          <div><strong>Sec C (Cost Table):</strong> TFC = 60 all rows | Q1: TVC=30, TC=90, AFC=60, AVC=30, ATC=90, MC=30 | Q2: TVC=50, TC=110, AFC=30, AVC=25, ATC=55, MC=20 | Q3: TVC=90, TC=150, AFC=20, AVC=30, ATC=50, MC=40 | Q4: TVC=140, TC=200, AFC=15, AVC=35, ATC=50, MC=50.</div>
+          <div style="margin-top:6px;"><strong>Sec D:</strong> D1: PED = (40/−10)×(70/240) = −1.17 (Elastic, |PED| &gt; 1 ⇒ TR rises $4,000 → $4,200) | D2: Juice IED = +30%/+20% = +1.5 (Normal Luxury); Noodles IED = −10%/+20% = −0.5 (Inferior).</div>
+          <div style="margin-top:6px;"><strong>Sec E:</strong> E1: Lower input cost shifts S RIGHT (S₁ → S₂) ⇒ P* FALLS, Q* RISES | E2: D shifts RIGHT &amp; S shifts LEFT ⇒ P* DEFINITELY RISES, Q* is UNCERTAIN!</div>
+        </div>
+      </div>`;
+
+    const mList = document.getElementById("mockMcqList");
+    const letters = ["A", "B", "C", "D"];
+    DATA.mock.mcqs.forEach((m) => {
+      const picked = state.mockMcq[m.num];
+      const div = document.createElement("div");
+      div.className = "quiz-card" + (state.mockGraded ? (picked === m.answer ? " answered-ok" : " answered-bad") : "");
+      div.innerHTML = `
+        <div class="quiz-stem"><span class="q-badge" style="margin-right:6px;">M${m.num}</span> ${escapeHtml(m.stem)}</div>
+        <div class="opt-grid">
+          ${m.options.map((opt, idx) => {
+            const L = letters[idx];
+            let cls = "";
+            if (state.mockGraded) {
+              if (L === picked && L === m.answer) cls = "selected-ok";
+              else if (L === picked && L !== m.answer) cls = "selected-bad";
+              else if (L === m.answer) cls = "reveal-ok";
+            } else if (L === picked) cls = "reveal-ok";
+            return `<button class="opt-btn ${cls}" data-m="${m.num}" data-l="${L}"><span class="opt-circle">${L}</span><span>${escapeHtml(opt)}</span></button>`;
+          }).join("")}
+        </div>`;
+      div.querySelectorAll("[data-l]").forEach((b) => {
+        b.addEventListener("click", () => {
+          if (state.mockGraded) return;
+          state.mockMcq[m.num] = b.dataset.l;
+          saveState();
+          renderMockExam();
+        });
+      });
+      mList.appendChild(div);
+    });
+
+    const tList = document.getElementById("mockTfList");
+    DATA.mock.tfs.forEach((tf) => {
+      const picked = state.mockTf[tf.num];
+      const div = document.createElement("div");
+      div.className = "quiz-card" + (state.mockGraded ? (picked === tf.isTrue ? " answered-ok" : " answered-bad") : "");
+      div.innerHTML = `
+        <div class="quiz-stem"><span class="q-badge" style="margin-right:6px;">T${tf.num}</span> ${escapeHtml(tf.stmt)}</div>
+        <div class="tf-btn-row">
+          <button class="tf-btn ${state.mockGraded ? (picked === true ? (tf.isTrue ? "selected-ok" : "selected-bad") : (tf.isTrue ? "reveal-ok" : "")) : (picked === true ? "reveal-ok" : "")}" data-v="true">True ✓</button>
+          <button class="tf-btn ${state.mockGraded ? (picked === false ? (!tf.isTrue ? "selected-ok" : "selected-bad") : (!tf.isTrue ? "reveal-ok" : "")) : (picked === false ? "reveal-ok" : "")}" data-v="false">False ✗</button>
+        </div>`;
+      div.querySelectorAll("[data-v]").forEach((b) => {
+        b.addEventListener("click", () => {
+          if (state.mockGraded) return;
+          state.mockTf[tf.num] = b.dataset.v === "true";
+          saveState();
+          renderMockExam();
+        });
+      });
+      tList.appendChild(div);
+    });
+
+    document.getElementById("startTimerBtn").addEventListener("click", () => {
+      timerRunning = !timerRunning;
+      if (timerRunning && !timerInterval) {
+        timerInterval = setInterval(() => {
+          if (!timerRunning) return;
+          if (timerSeconds > 0) timerSeconds--;
+          const cl = document.getElementById("mockClock");
+          if (cl) cl.textContent = formatClock(timerSeconds);
+        }, 1000);
+      }
+      renderMockExam();
+    });
+    document.getElementById("gradeMockBtn").addEventListener("click", () => {
+      state.mockGraded = true; timerRunning = false; state.completed.mock = true;
+      saveState(); updateProgressUI(); renderMockExam();
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    });
+    document.getElementById("resetMockBtn").addEventListener("click", () => {
+      state.mockMcq = {}; state.mockTf = {}; state.mockGraded = false;
+      timerSeconds = 60 * 60; timerRunning = false;
+      saveState(); renderMockExam();
+    });
+    document.getElementById("toggleWrittenKeyBtn").addEventListener("click", (e) => {
+      const box = document.getElementById("writtenKeyBox");
+      const hidden = box.classList.toggle("hidden");
+      e.target.textContent = hidden ? "Show Written Model Answers (C, D, E)" : "Hide Written Model Answers";
+    });
+  }
+
+  function render() {
+    if (state.view === "overview") renderOverview();
+    else if (state.view === "chapters") renderChapters();
+    else if (state.view === "mindmaps") renderMindMaps();
+    else if (state.view === "cheatsheet") renderCheatSheet();
+    else if (state.view === "quiz") renderQuiz();
+    else if (state.view === "problems") renderProblems();
+    else if (state.view === "mock") renderMockExam();
+    triggerViewAnim();
+  }
+
+  syncArabicToggle();
+  syncSidebarState();
+  updateProgressUI();
+  const validViews = ["overview", "chapters", "mindmaps", "cheatsheet", "quiz", "problems", "mock"];
+  const hashView = (location.hash || "").replace(/^#/, "").trim();
+  const initialView = validViews.includes(hashView) ? hashView : state.view;
+  setView(initialView);
+  maybeShowLangModal();
+})();

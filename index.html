@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>FIN101 Fundamentals of Microeconomics — Interactive Study Hub</title>
+  <meta name="description" content="Complete interactive study platform for FIN101 Fundamentals of Microeconomics: 6 chapters, interactive NotebookLM Mind Maps, live Midpoint calculator, 96-question bank, and 60-minute Mock Final Exam." />
+  <meta name="theme-color" content="#0F0F0F" />
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23151B28'/%3E%3Ctext x='16' y='21' font-family='sans-serif' font-size='14' font-weight='700' fill='%2393C5FD' text-anchor='middle'%3EF1%3C/text%3E%3C/svg%3E" />
+  <link rel="stylesheet" href="styles.css?v=10" />
+</head>
+<body class="hide-ar">
+  <div class="app-shell">
+    <!-- SIDEBAR (Desktop — LTR Left Rail) -->
+    <aside class="sidebar" id="sidebar">
+      <div class="brand">
+        <div class="brand-mark">F1</div>
+        <div class="brand-info">
+          <div class="brand-title">FIN101 Micro</div>
+          <div class="brand-sub">Interactive Study Hub</div>
+        </div>
+      </div>
+
+      <div class="progress-card">
+        <div class="progress-top">
+          <span>Study Progress</span>
+          <span id="sidebarProgressPct" class="progress-pct">0%</span>
+        </div>
+        <div class="progress-bar"><div id="sidebarProgressFill" class="progress-fill"></div></div>
+        <div id="sidebarProgressMeta" class="progress-meta">0 / 9 sections completed</div>
+      </div>
+
+      <nav class="nav-list" id="desktopNav">
+        <button class="nav-item active" data-view="overview">
+          <span class="nav-icon">◈</span><span>Overview &amp; Plan</span>
+        </button>
+        <button class="nav-item" data-view="chapters">
+          <span class="nav-icon">▤</span><span>Chapters (1–6)</span>
+        </button>
+        <button class="nav-item" data-view="mindmaps">
+          <span class="nav-icon">⑂</span><span>Interactive Mind Maps</span>
+          <span class="nav-pill">LIVE</span>
+        </button>
+        <button class="nav-item" data-view="cheatsheet">
+          <span class="nav-icon">∑</span><span>Formulas &amp; Traps</span>
+        </button>
+        <button class="nav-item" data-view="quiz">
+          <span class="nav-icon">✓</span><span>Question Bank (96)</span>
+        </button>
+        <button class="nav-item" data-view="problems">
+          <span class="nav-icon">∿</span><span>Problems &amp; 9 Graphs</span>
+        </button>
+        <button class="nav-item" data-view="mock">
+          <span class="nav-icon">⏱</span><span>Mock Final Exam (60m)</span>
+        </button>
+      </nav>
+
+      <div class="sidebar-footer">
+        <div>Lect 1 → Lect 13 · No Perfect Comp.</div>
+        <div>Dr. Maha Asfour &amp; Dr. Rania Anis</div>
+      </div>
+    </aside>
+
+    <!-- MAIN CONTENT -->
+    <div class="main-wrap">
+      <!-- TOP UTILITY BAR -->
+      <header class="topbar">
+        <div class="topbar-right">
+          <button class="mobile-menu-btn" id="mobileMenuBtn" aria-label="Toggle sidebar" title="Toggle sidebar">☰</button>
+          <div class="search-box">
+            <span class="search-ico">⌕</span>
+            <input type="text" id="globalSearch" placeholder="Search chapters, formulas, or questions..." autocomplete="off" />
+            <button id="clearSearchBtn" class="clear-btn hidden" aria-label="Clear">×</button>
+          </div>
+        </div>
+        <div class="topbar-left">
+          <button class="util-btn" id="toggleArabicBtn" title="Toggle Arabic study explanations">
+            <span class="dot-ind" id="arDot"></span>
+            <span id="arBtnLabel">Arabic Help: OFF</span>
+          </button>
+        </div>
+      </header>
+
+      <!-- MOBILE QUICK TABS -->
+      <div class="mobile-tabs" id="mobileTabs">
+        <button class="m-tab active" data-view="overview">Home</button>
+        <button class="m-tab" data-view="chapters">Chapters</button>
+        <button class="m-tab" data-view="mindmaps">Mind Maps</button>
+        <button class="m-tab" data-view="cheatsheet">Formulas</button>
+        <button class="m-tab" data-view="quiz">Quiz</button>
+        <button class="m-tab" data-view="problems">Problems</button>
+        <button class="m-tab" data-view="mock">Mock</button>
+      </div>
+
+      <!-- SEARCH RESULTS OVERLAY -->
+      <section id="searchResultsView" class="view-container hidden"></section>
+
+      <!-- DYNAMIC VIEW ROOT -->
+      <main id="appRoot" class="view-container"></main>
+    </div>
+  </div>
+
+  <!-- SIDEBAR BACKDROP ON MOBILE -->
+  <div id="sidebarBackdrop" class="backdrop hidden"></div>
+
+  <!-- FIRST-VISIT LANGUAGE PREFERENCE MODAL (SHOWN ONCE ONLY) -->
+  <div id="langModal" class="lang-modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="langModalTitle">
+    <div class="lang-modal-card">
+      <div class="lang-modal-pill">
+        <span class="pill-blue">FIN101 STUDY HUB • FIRST VISIT</span>
+        <span class="lang-modal-once">One-time choice · لمرة واحدة</span>
+      </div>
+      <div class="lang-modal-header">
+        <h2 id="langModalTitle" class="lang-modal-en">Show Arabic explanations alongside English?</h2>
+        <div class="lang-modal-ar" dir="rtl">هل تريد إظهار الشرح بالعربي بجانب الإنجليزي؟</div>
+      </div>
+      <div class="lang-modal-body">
+        <p class="lm-desc-en">English is the primary language of the course and final exam. Enable Arabic explanations underneath concepts, Mind Maps, and answers if you'd like bilingual help.</p>
+        <p class="lm-desc-ar" dir="rtl">الإنجليزي هو اللغة الأساسية للمادة والامتحان، وتقدر تفعّل الشرح بالعربي تحت المفاهيم والخرائط الذهنية والأسئلة لتسهيل الفهم.</p>
+      </div>
+      <div class="lang-modal-actions">
+        <button class="lm-choice lm-choice-en" id="chooseEnOnlyBtn" type="button">
+          <span class="lm-choice-badge">EN</span>
+          <span class="lm-choice-txt">
+            <strong>No — English Only</strong>
+            <small dir="rtl">لا — إنجليزي فقط (الأساسي)</small>
+          </span>
+        </button>
+        <button class="lm-choice lm-choice-ar" id="chooseWithArBtn" type="button">
+          <span class="lm-choice-badge">EN + ع</span>
+          <span class="lm-choice-txt">
+            <strong>Yes — Show Arabic Help</strong>
+            <small dir="rtl">نعم — إنجليزي + شرح عربي</small>
+          </span>
+        </button>
+      </div>
+      <div class="lang-modal-foot">
+        <span>Switch anytime via <strong>Arabic Help</strong> in the top-right bar.</span>
+        <span dir="rtl">تقدر تغيّر اختيارك في أي وقت من زرار Arabic Help فوق على اليمين.</span>
+      </div>
+    </div>
+  </div>
+
+  <script src="data.js?v=10"></script>
+  <script src="app.js?v=10"></script>
+</body>
+</html>
