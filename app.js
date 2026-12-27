@@ -80,6 +80,9 @@
     document.getElementById("sidebarProgressPct").textContent = pct + "%";
     document.getElementById("sidebarProgressFill").style.width = pct + "%";
     document.getElementById("sidebarProgressMeta").textContent = `${done} / ${keys.length} sections completed`;
+    if (state.view !== "quiz" && document.getElementById("quizBottomBar")) {
+      renderStudyBottomBar();
+    }
   }
 
   function setView(viewName, extra = {}) {
@@ -1601,10 +1604,53 @@
     };
   }
 
-  function removeQuizBottomBar() {
-    const existing = document.getElementById("quizBottomBar");
-    if (existing) existing.remove();
-    document.body.classList.remove("has-quiz-dock");
+  function ensureBottomBarDock(mode, ariaLabel) {
+    let dock = document.getElementById("quizBottomBar");
+    if (!dock) {
+      dock = document.createElement("nav");
+      dock.id = "quizBottomBar";
+      dock.className = "quiz-bottom-bar";
+      document.body.appendChild(dock);
+    }
+    dock.dataset.mode = mode;
+    dock.setAttribute("aria-label", ariaLabel);
+    document.body.classList.add("has-quiz-dock");
+    return dock;
+  }
+
+  function renderStudyBottomBar() {
+    const allKeys = ["ch1", "ch2", "ch3", "ch4", "ch5", "ch6", "cheat", "quiz", "mock"];
+    const chKeys = ["ch1", "ch2", "ch3", "ch4", "ch5", "ch6"];
+    const doneAll = allKeys.filter((k) => state.completed[k]).length;
+    const doneCh = chKeys.filter((k) => state.completed[k]).length;
+    const openedMm = chKeys.filter((k) => state.openedMindMaps && state.openedMindMaps[k]).length;
+    const v = state.view;
+
+    const dock = ensureBottomBarDock("study", "Study sections navigation");
+    dock.innerHTML = `
+      <button class="qbb-tab ${v === "overview" ? "active" : ""}" data-bview="overview" type="button">
+        <span class="qbb-ico">◈</span>
+        <span class="qbb-lbl">Home</span>
+        <span class="qbb-cnt">${doneAll}/${allKeys.length}</span>
+      </button>
+      <button class="qbb-tab ${v === "chapters" ? "active" : ""}" data-bview="chapters" type="button">
+        <span class="qbb-ico">▤</span>
+        <span class="qbb-lbl">Chapters</span>
+        <span class="qbb-cnt">${doneCh}/6</span>
+      </button>
+      <button class="qbb-tab ${v === "mindmaps" ? "active" : ""}" data-bview="mindmaps" type="button">
+        <span class="qbb-ico">⑂</span>
+        <span class="qbb-lbl">Mind Maps</span>
+        <span class="qbb-cnt">${openedMm}/6</span>
+      </button>
+      <button class="qbb-tab ${v === "cheatsheet" ? "active" : ""}" data-bview="cheatsheet" type="button">
+        <span class="qbb-ico">∑</span>
+        <span class="qbb-lbl">Formulas</span>
+        <span class="qbb-cnt">${state.completed.cheat ? "✓ Done" : "Laws & Traps"}</span>
+      </button>`;
+    dock.querySelectorAll("[data-bview]").forEach((btn) => {
+      btn.addEventListener("click", () => setView(btn.dataset.bview));
+    });
   }
 
   function renderQuiz(preserveScroll = false) {
@@ -1683,15 +1729,7 @@
 
     function renderBottomBarDock() {
       const st = getAiProblemStats();
-      let dock = document.getElementById("quizBottomBar");
-      if (!dock) {
-        dock = document.createElement("nav");
-        dock.id = "quizBottomBar";
-        dock.className = "quiz-bottom-bar";
-        dock.setAttribute("aria-label", "Quiz sections navigation");
-        document.body.appendChild(dock);
-      }
-      document.body.classList.add("has-quiz-dock");
+      const dock = ensureBottomBarDock("quiz", "Quiz sections navigation");
       dock.innerHTML = `
         <button class="qbb-tab ${activeTab === "mcq" ? "active" : ""}" data-qtab="mcq" type="button">
           <span class="qbb-ico">A</span>
@@ -2510,13 +2548,13 @@
       state.quizTab = "problems";
       document.querySelectorAll("[data-view]").forEach((btn) => btn.classList.toggle("active", btn.dataset.view === "quiz"));
     }
-    if (state.view !== "quiz") removeQuizBottomBar();
     if (state.view === "overview") renderOverview();
     else if (state.view === "chapters") renderChapters();
     else if (state.view === "mindmaps") renderMindMaps();
     else if (state.view === "cheatsheet") renderCheatSheet();
     else if (state.view === "quiz") renderQuiz();
     else if (state.view === "mock") renderMockExam();
+    if (state.view !== "quiz") renderStudyBottomBar();
     triggerViewAnim();
   }
 
