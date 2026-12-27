@@ -1172,6 +1172,7 @@
 
   // ==================== VIEW 4: CHEAT SHEET & LIVE MIDPOINT CALCULATOR ====================
   function renderCheatSheet() {
+    const isDone = !!state.completed.cheat;
     appRoot.innerHTML = `
       <div class="section-head">
         <div>
@@ -1212,7 +1213,26 @@
       </div>
 
       <div class="ch-body">${DATA.cheatA}</div>
-      <div class="ch-body" style="margin-top:16px;">${DATA.cheatB}</div>`;
+      <div class="ch-body" style="margin-top:16px;">${DATA.cheatB}</div>
+
+      <div class="bottom-nav-bar">
+        <button class="btn-secondary" id="cheatPrevBtn">← Back to Ch 06 Mind Map</button>
+        <div class="bottom-nav-actions">
+          <button class="btn-secondary btn-done ${isDone ? "is-done" : ""}" id="cheatDoneBtn">${isDone ? "✓ Completed" : "Mark Complete"}</button>
+          <button class="btn-primary" id="cheatNextBtn">Next: Question Bank (96) →</button>
+        </div>
+      </div>`;
+
+    document.getElementById("cheatPrevBtn").addEventListener("click", () => setView("mindmaps", { mindmapIdx: DATA.mindmaps.length - 1 }));
+    document.getElementById("cheatDoneBtn").addEventListener("click", (e) => {
+      const nextDone = !state.completed.cheat;
+      state.completed.cheat = nextDone;
+      saveState();
+      updateProgressUI();
+      e.currentTarget.classList.toggle("is-done", nextDone);
+      e.currentTarget.textContent = nextDone ? "✓ Completed" : "Mark Complete";
+    });
+    document.getElementById("cheatNextBtn").addEventListener("click", () => setView("quiz"));
 
     const sel = document.getElementById("calcType");
     const x1El = document.getElementById("calcX1");
@@ -1341,7 +1361,16 @@
         </div>
       </div>
 
-      <div class="q-list" id="quizList"></div>`;
+      <div class="q-list" id="quizList"></div>
+
+      <div class="bottom-nav-bar">
+        <button class="btn-secondary" id="quizPrevBtn">← Previous: Formulas &amp; Traps</button>
+        <div class="bottom-nav-actions">
+          <button class="btn-secondary btn-done ${state.completed.quiz ? "is-done" : ""}" id="quizDoneBtn">${state.completed.quiz ? "✓ Completed" : "Mark Complete"}</button>
+          <button class="btn-secondary" id="quizSwitchTabBtn">${isMcq ? "Go to 44 True / False →" : "← Back to 52 MCQs"}</button>
+          <button class="btn-primary" id="quizNextBtn">Next: Problems &amp; 9 Graphs →</button>
+        </div>
+      </div>`;
 
     document.getElementById("tabMcq").addEventListener("click", () => { state.quizTab = "mcq"; state.quizFilter = "all"; saveState(); renderQuiz(); });
     document.getElementById("tabTf").addEventListener("click", () => { state.quizTab = "tf"; state.quizFilter = "all"; saveState(); renderQuiz(); });
@@ -1353,6 +1382,23 @@
       saveState();
       renderQuiz();
     });
+    document.getElementById("quizPrevBtn").addEventListener("click", () => setView("cheatsheet"));
+    document.getElementById("quizDoneBtn").addEventListener("click", (e) => {
+      const nextDone = !state.completed.quiz;
+      state.completed.quiz = nextDone;
+      saveState();
+      updateProgressUI();
+      e.currentTarget.classList.toggle("is-done", nextDone);
+      e.currentTarget.textContent = nextDone ? "✓ Completed" : "Mark Complete";
+    });
+    document.getElementById("quizSwitchTabBtn").addEventListener("click", () => {
+      state.quizTab = isMcq ? "tf" : "mcq";
+      state.quizFilter = "all";
+      saveState();
+      renderQuiz();
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    });
+    document.getElementById("quizNextBtn").addEventListener("click", () => setView("problems"));
 
     const container = document.getElementById("quizList");
     if (!filtered.length) {
@@ -1445,13 +1491,22 @@
         </div>
         <button class="btn-secondary" id="toggleProbSolBtn">${state.hideProbSols ? "Show All Solutions" : "Practice Mode (Blur Solutions)"}</button>
       </div>
-      <div class="ch-body ${state.hideProbSols ? "hide-sols" : ""}" id="probWrap">${DATA.problemsHtml}</div>`;
+      <div class="ch-body ${state.hideProbSols ? "hide-sols" : ""}" id="probWrap">${DATA.problemsHtml}</div>
+
+      <div class="bottom-nav-bar">
+        <button class="btn-secondary" id="probPrevBtn">← Previous: Question Bank (96)</button>
+        <div class="bottom-nav-actions">
+          <button class="btn-primary" id="probNextBtn">Next: Mock Final Exam (60m) →</button>
+        </div>
+      </div>`;
 
     document.getElementById("toggleProbSolBtn").addEventListener("click", () => {
       state.hideProbSols = !state.hideProbSols;
       saveState();
       renderProblems();
     });
+    document.getElementById("probPrevBtn").addEventListener("click", () => setView("quiz"));
+    document.getElementById("probNextBtn").addEventListener("click", () => setView("mock"));
   }
 
   // ==================== VIEW 7: FULL 60-MIN MOCK FINAL EXAM ====================
@@ -1529,6 +1584,14 @@
           <div><strong>Sec C (Cost Table):</strong> TFC = 60 all rows | Q1: TVC=30, TC=90, AFC=60, AVC=30, ATC=90, MC=30 | Q2: TVC=50, TC=110, AFC=30, AVC=25, ATC=55, MC=20 | Q3: TVC=90, TC=150, AFC=20, AVC=30, ATC=50, MC=40 | Q4: TVC=140, TC=200, AFC=15, AVC=35, ATC=50, MC=50.</div>
           <div style="margin-top:6px;"><strong>Sec D:</strong> D1: PED = (40/−10)×(70/240) = −1.17 (Elastic, |PED| &gt; 1 ⇒ TR rises $4,000 → $4,200) | D2: Juice IED = +30%/+20% = +1.5 (Normal Luxury); Noodles IED = −10%/+20% = −0.5 (Inferior).</div>
           <div style="margin-top:6px;"><strong>Sec E:</strong> E1: Lower input cost shifts S RIGHT (S₁ → S₂) ⇒ P* FALLS, Q* RISES | E2: D shifts RIGHT &amp; S shifts LEFT ⇒ P* DEFINITELY RISES, Q* is UNCERTAIN!</div>
+        </div>
+      </div>
+
+      <div class="bottom-nav-bar">
+        <button class="btn-secondary" id="mockPrevBtn">← Previous: Problems &amp; 9 Graphs</button>
+        <div class="bottom-nav-actions">
+          <button class="btn-secondary btn-done ${state.completed.mock ? "is-done" : ""}" id="mockDoneBtn">${state.completed.mock ? "✓ Completed" : "Mark Complete"}</button>
+          <button class="btn-primary" id="mockHomeBtn">◈ Back to Overview &amp; Plan</button>
         </div>
       </div>`;
 
@@ -1612,6 +1675,16 @@
       const hidden = box.classList.toggle("hidden");
       e.target.textContent = hidden ? "Show Written Model Answers (C, D, E)" : "Hide Written Model Answers";
     });
+    document.getElementById("mockPrevBtn").addEventListener("click", () => setView("problems"));
+    document.getElementById("mockDoneBtn").addEventListener("click", (e) => {
+      const nextDone = !state.completed.mock;
+      state.completed.mock = nextDone;
+      saveState();
+      updateProgressUI();
+      e.currentTarget.classList.toggle("is-done", nextDone);
+      e.currentTarget.textContent = nextDone ? "✓ Completed" : "Mark Complete";
+    });
+    document.getElementById("mockHomeBtn").addEventListener("click", () => setView("overview"));
   }
 
   function render() {
