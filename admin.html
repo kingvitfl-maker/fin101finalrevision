@@ -287,6 +287,7 @@
                 <th>IP Address</th>
                 <th>Location</th>
                 <th>Device / Browser</th>
+                <th>Quiz Score</th>
                 <th>Visits</th>
                 <th>Last Seen</th>
                 <th>Status</th>
@@ -294,7 +295,7 @@
               </tr>
             </thead>
             <tbody id="visitorsTbody">
-              <tr><td colspan="7" style="text-align:center;color:var(--muted);padding:20px;">Loading visitors...</td></tr>
+              <tr><td colspan="8" style="text-align:center;color:var(--muted);padding:20px;">Loading visitors...</td></tr>
             </tbody>
           </table>
         </div>
@@ -389,15 +390,33 @@
 
         const vBody = document.getElementById("visitorsTbody");
         if (!list.length) {
-          vBody.innerHTML = `<tr><td colspan="7" style="text-align:center;color:var(--muted);padding:18px;">No visitors recorded yet.</td></tr>`;
+          vBody.innerHTML = `<tr><td colspan="8" style="text-align:center;color:var(--muted);padding:18px;">No visitors recorded yet.</td></tr>`;
         } else {
           vBody.innerHTML = list.map((v) => {
             const isYou = v.ip === latestData.yourIp;
             const loc = [v.city, v.country].filter(Boolean).join(", ") || "—";
+            const s = v.scores;
+            let scoreHtml = '<span style="color:var(--muted);font-size:11.5px;">Not started</span>';
+            if (s && (s.objAns > 0 || s.aiGraded > 0 || s.mockGraded)) {
+              const pct = s.objAns > 0 ? Math.round((s.objOk / s.objAns) * 100) : 0;
+              const pillCls = s.objAns === 0 ? "pill-you" : (pct >= 75 ? "pill-ok" : (pct >= 50 ? "pill-you" : "pill-bad"));
+              const parts = [];
+              if (s.mcqAns > 0) parts.push(`MCQ ${s.mcqOk}/${s.mcqAns}`);
+              if (s.tfAns > 0) parts.push(`T/F ${s.tfOk}/${s.tfAns}`);
+              if (s.aiGraded > 0) parts.push(`AI ${s.aiScore}/${s.aiGraded * 10}`);
+              if (s.mockGraded) parts.push(`Mock ${s.mockOk}/16`);
+              scoreHtml = `
+                <div>
+                  ${s.objAns > 0 ? `<span class="pill ${pillCls}">${s.objOk} / ${s.objAns} (${pct}%)</span>` : ""}
+                  ${s.aiGraded > 0 && s.objAns === 0 ? `<span class="pill pill-you">AI ${s.aiScore}/${s.aiGraded * 10}</span>` : ""}
+                  <div style="font-size:10.5px;color:var(--muted);margin-top:3px;">${esc(parts.join(" · "))}</div>
+                </div>`;
+            }
             return `<tr>
               <td class="mono">${esc(v.ip)}${isYou ? '<span class="pill pill-you">YOU</span>' : ""}</td>
               <td>${esc(loc)}</td>
               <td>${esc(v.ua || "—")}</td>
+              <td>${scoreHtml}</td>
               <td><strong>${v.visits}</strong></td>
               <td style="color:var(--muted);font-size:11.8px;">${esc(fmtTime(v.lastSeen))}</td>
               <td>${v.isBlocked ? '<span class="pill pill-bad">Blocked</span>' : '<span class="pill pill-ok">Active</span>'}</td>

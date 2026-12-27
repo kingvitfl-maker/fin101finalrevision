@@ -1967,6 +1967,7 @@
                 const rect = btn.getBoundingClientRect();
                 state.mcqAnswers[item.num] = btn.dataset.pick;
                 saveState();
+                syncScoreToTracker();
                 const nowMcqAns = Object.keys(state.mcqAnswers).length;
                 const nowMcqOk = DATA.mcqs.filter((m) => state.mcqAnswers[m.num] === m.answer).length;
                 renderQuiz(true);
@@ -2005,6 +2006,7 @@
                 const rect = btn.getBoundingClientRect();
                 state.tfAnswers[item.num] = pickedVal;
                 saveState();
+                syncScoreToTracker();
                 const nowTfAns = Object.keys(state.tfAnswers).length;
                 const nowTfOk = DATA.tfs.filter((t) => state.tfAnswers[t.num] === t.isTrue).length;
                 renderQuiz(true);
@@ -2178,6 +2180,7 @@
             state.aiGrades[cid] = result;
             state.aiDrafts[cid] = ans;
             saveState();
+            syncScoreToTracker();
             resSlot.innerHTML = renderAiResultHtml(result);
             renderBottomBarDock();
             if (solWrapper) solWrapper.classList.remove("hidden");
@@ -2569,7 +2572,7 @@
     });
     document.getElementById("gradeMockBtn").addEventListener("click", (e) => {
       state.mockGraded = true; timerRunning = false; state.completed.mock = true;
-      saveState(); updateProgressUI();
+      saveState(); updateProgressUI(); syncScoreToTracker();
       let sc = 0;
       DATA.mock.mcqs.forEach((m) => { if (state.mockMcq[m.num] === m.answer) sc++; });
       DATA.mock.tfs.forEach((tf) => { if (state.mockTf[tf.num] === tf.isTrue) sc++; });
@@ -2702,12 +2705,71 @@
     triggerViewAnim();
   }
 
+  let _scoreSyncTimer = null;
+
+  function computeLiveScoresPayload() {
+    let mcqOk = 0, mcqAns = 0;
+    DATA.mcqs.forEach((m) => {
+      if (state.mcqAnswers && state.mcqAnswers[m.num] !== undefined) {
+        mcqAns++;
+        if (state.mcqAnswers[m.num] === m.answer) mcqOk++;
+      }
+    });
+    let tfOk = 0, tfAns = 0;
+    DATA.tfs.forEach((t) => {
+      if (state.tfAnswers && state.tfAnswers[t.num] !== undefined) {
+        tfAns++;
+        if (state.tfAnswers[t.num] === t.isTrue) tfOk++;
+      }
+    });
+    let aiScore = 0, aiGraded = 0;
+    Object.entries(state.aiGrades || {}).forEach(([k, g]) => {
+      if ((k.startsWith("prob_") || k.startsWith("sg_")) && g) {
+        aiGraded++;
+        aiScore += Number(g.score) || 0;
+      }
+    });
+    let mockOk = 0;
+    DATA.mock.mcqs.forEach((m) => { if (state.mockMcq && state.mockMcq[m.num] === m.answer) mockOk++; });
+    DATA.mock.tfs.forEach((t) => { if (state.mockTf && state.mockTf[t.num] === t.isTrue) mockOk++; });
+    return {
+      mcqOk,
+      mcqAns,
+      tfOk,
+      tfAns,
+      aiScore,
+      aiGraded,
+      mockOk,
+      mockGraded: !!state.mockGraded,
+    };
+  }
+
+  function syncScoreToTracker() {
+    clearTimeout(_scoreSyncTimer);
+    _scoreSyncTimer = setTimeout(() => {
+      fetch("/api/track", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          scoreOnly: true,
+          page: location.pathname + (location.hash || ""),
+          scores: computeLiveScoresPayload(),
+        }),
+      }).catch(() => {});
+    }, 650);
+  }
+
   async function trackVisitAndCheckBlock() {
     try {
+      const payload = computeLiveScoresPayload();
+      const hasProgress = payload.mcqAns > 0 || payload.tfAns > 0 || payload.aiGraded > 0 || payload.mockGraded;
       const res = await fetch("/api/track", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ page: location.pathname + (location.hash || "") }),
+        body: JSON.stringify({
+          page: location.pathname + (location.hash || ""),
+          scores: hasProgress ? payload : undefined,
+        }),
       });
       if (res.status === 403) {
         const data = await res.json().catch(() => ({}));
