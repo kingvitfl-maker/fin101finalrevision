@@ -1597,96 +1597,111 @@
     };
   }
 
-  function renderQuiz() {
-    const isMcq = state.quizTab === "mcq";
-    const list = isMcq ? DATA.mcqs : DATA.tfs;
-    const ansMap = isMcq ? state.mcqAnswers : state.tfAnswers;
+  function renderQuiz(preserveScroll = false) {
+    const prevScrollY = preserveScroll ? window.scrollY : null;
 
-    let okCount = 0, badCount = 0;
-    list.forEach((item) => {
-      const u = ansMap[item.num];
-      if (u !== undefined) {
-        const right = isMcq ? u === item.answer : u === item.isTrue;
-        if (right) okCount++; else badCount++;
-      }
-    });
-    const remCount = list.length - okCount - badCount;
-
-    const filtered = list.filter((item) => {
-      const u = ansMap[item.num];
-      if (state.quizFilter === "unanswered") return u === undefined;
-      if (state.quizFilter === "wrong") return u !== undefined && (isMcq ? u !== item.answer : u !== item.isTrue);
-      return true;
-    });
-
-    let mcqOk = 0, mcqAns = 0;
+    let mcqOk = 0, mcqBad = 0, mcqAns = 0;
     DATA.mcqs.forEach((m) => {
       if (state.mcqAnswers[m.num] !== undefined) {
         mcqAns++;
-        if (state.mcqAnswers[m.num] === m.answer) mcqOk++;
+        if (state.mcqAnswers[m.num] === m.answer) mcqOk++; else mcqBad++;
       }
     });
-    let tfOk = 0, tfAns = 0;
+    let tfOk = 0, tfBad = 0, tfAns = 0;
     DATA.tfs.forEach((t) => {
       if (state.tfAnswers[t.num] !== undefined) {
         tfAns++;
-        if (state.tfAnswers[t.num] === t.isTrue) tfOk++;
+        if (state.tfAnswers[t.num] === t.isTrue) tfOk++; else tfBad++;
       }
     });
+
     const totalQ = DATA.mcqs.length + DATA.tfs.length;
     const totalOk = mcqOk + tfOk;
+    const totalBad = mcqBad + tfBad;
     const totalAns = mcqAns + tfAns;
+    const totalRem = totalQ - totalAns;
     const totalPct = Math.round((totalOk / totalQ) * 100);
-    const tabPct = Math.round((okCount / list.length) * 100);
+
+    const filteredMcqs = DATA.mcqs.filter((item) => {
+      const u = state.mcqAnswers[item.num];
+      if (state.quizFilter === "unanswered") return u === undefined;
+      if (state.quizFilter === "wrong") return u !== undefined && u !== item.answer;
+      return true;
+    });
+    const filteredTfs = DATA.tfs.filter((item) => {
+      const u = state.tfAnswers[item.num];
+      if (state.quizFilter === "unanswered") return u === undefined;
+      if (state.quizFilter === "wrong") return u !== undefined && u !== item.isTrue;
+      return true;
+    });
 
     appRoot.innerHTML = `
       <div class="section-head">
         <div>
-          <div class="sh-kicker">INTERACTIVE QUESTION BANK • SINGLE ATTEMPT PER QUESTION</div>
+          <div class="sh-kicker">UNIFIED QUESTION BANK • 96 QUESTIONS • SINGLE ATTEMPT</div>
           <div class="sh-title">Active-Recall Question Bank (52 MCQs + 44 True / False)</div>
-          <div class="ar-only" dir="rtl" style="font-size:12.5px;color:#94A3B8;margin-top:2px;text-align:left;">محاولة واحدة لكل سؤال — اختر الإجابة وشوف التصحيح فوراً وإجمالي نتيجتك في الآخر</div>
+          <div class="ar-only" dir="rtl" style="font-size:12.5px;color:#94A3B8;margin-top:2px;text-align:left;">بنك الـ 96 سؤال بالكامل في صفحة واحدة: 52 اختياري وتحتيهم 44 صح وغلط مع إجمالي نتيجتك في الآخر</div>
         </div>
         <div class="sh-en">One Attempt Per Question (Locked Once Picked)<br>Use Reset to Start a Fresh Attempt</div>
       </div>
 
       <div class="ch-tabs">
-        <button class="ch-tab ${isMcq ? "active" : ""}" id="tabMcq">52 Multiple Choice (MCQ)</button>
-        <button class="ch-tab ${!isMcq ? "active" : ""}" id="tabTf">44 True / False</button>
+        <button class="ch-tab active" id="jumpMcqBtn">Part 1: 52 Multiple Choice (${mcqAns}/${DATA.mcqs.length})</button>
+        <button class="ch-tab" id="jumpTfBtn">Part 2: 44 True / False (${tfAns}/${DATA.tfs.length}) ↓</button>
+        <button class="ch-tab" id="jumpScoreBtn">Final Result (${totalOk}/${totalQ}) ↓</button>
       </div>
 
       <div class="quiz-bar">
         <div class="quiz-stats">
-          <span class="q-stat ok">✓ Correct: ${okCount}</span>
-          <span class="q-stat bad">✗ Wrong: ${badCount}</span>
-          <span class="q-stat rem">Left: ${remCount}</span>
+          <span class="q-stat ok">✓ Correct: ${totalOk}</span>
+          <span class="q-stat bad">✗ Wrong: ${totalBad}</span>
+          <span class="q-stat rem">Left: ${totalRem}</span>
         </div>
         <div class="mm-btn-group">
-          <button class="mm-btn ${state.quizFilter === "all" ? "primary" : ""}" data-qf="all">All (${list.length})</button>
-          <button class="mm-btn ${state.quizFilter === "unanswered" ? "primary" : ""}" data-qf="unanswered">Unanswered (${remCount})</button>
-          <button class="mm-btn ${state.quizFilter === "wrong" ? "primary" : ""}" data-qf="wrong">Wrong (${badCount})</button>
-          <button class="mm-btn" id="resetQuizBtn">Reset</button>
+          <button class="mm-btn ${state.quizFilter === "all" ? "primary" : ""}" data-qf="all">All (${totalQ})</button>
+          <button class="mm-btn ${state.quizFilter === "unanswered" ? "primary" : ""}" data-qf="unanswered">Unanswered (${totalRem})</button>
+          <button class="mm-btn ${state.quizFilter === "wrong" ? "primary" : ""}" data-qf="wrong">Wrong (${totalBad})</button>
+          <button class="mm-btn" id="resetQuizBtn">Reset All</button>
         </div>
       </div>
 
-      <div class="q-list" id="quizList"></div>
+      <div class="section-head" id="quizMcqSection" style="margin-top:6px;">
+        <div>
+          <div class="sh-kicker">PART 1 OF 2 • MULTIPLE CHOICE</div>
+          <div class="sh-title">Part 1: 52 Multiple Choice Questions (MCQs)</div>
+          <div class="ar-only" dir="rtl" style="font-size:12px;color:#94A3B8;margin-top:2px;text-align:left;">الجزء الأول: 52 سؤال اختيارات من متعدد</div>
+        </div>
+        <div class="sh-en">${mcqOk} / ${DATA.mcqs.length} Correct</div>
+      </div>
+      <div class="q-list" id="quizMcqList"></div>
+
+      <div class="section-head" id="quizTfSection" style="margin-top:24px;">
+        <div>
+          <div class="sh-kicker">PART 2 OF 2 • TRUE OR FALSE</div>
+          <div class="sh-title">Part 2: 44 True / False Questions</div>
+          <div class="ar-only" dir="rtl" style="font-size:12px;color:#94A3B8;margin-top:2px;text-align:left;">الجزء الثاني: 44 سؤال صح وغلط</div>
+        </div>
+        <div class="sh-en">${tfOk} / ${DATA.tfs.length} Correct</div>
+      </div>
+      <div class="q-list" id="quizTfList"></div>
 
       <div class="final-score-card" id="quizFinalScore">
         <div class="fsc-head">
           <div>
             <div class="fsc-kicker">FINAL RESULT SUMMARY <span class="ar-only" dir="rtl">• إجمالي النتيجة</span></div>
-            <div class="fsc-title">${isMcq ? `Multiple Choice Score: ${okCount} / ${list.length} (${tabPct}%)` : `True / False Score: ${okCount} / ${list.length} (${tabPct}%)`}</div>
+            <div class="fsc-title">Total Question Bank Score: ${totalOk} / ${totalQ} (${totalPct}%)</div>
             <div class="ar-only" dir="rtl" style="font-size:12px;color:#94A3B8;margin-top:2px;text-align:left;">إجمالي درجتك في بنك الأسئلة بالكامل: ${totalOk} من ${totalQ} (${totalPct}%) — تم حل ${totalAns} سؤال</div>
           </div>
           <button class="btn-secondary" id="resetQuizBottomBtn" style="padding:7px 13px;font-size:12px;">↻ Reset &amp; Try Again</button>
         </div>
         <div class="fsc-grid">
           <div class="fsc-box">
-            <div class="fsc-lbl">52 MCQs</div>
+            <div class="fsc-lbl">Part 1: 52 MCQs</div>
             <div class="fsc-val">${mcqOk} <span>/ ${DATA.mcqs.length}</span></div>
             <div class="fsc-sub">${mcqAns} / ${DATA.mcqs.length} answered</div>
           </div>
           <div class="fsc-box">
-            <div class="fsc-lbl">44 True / False</div>
+            <div class="fsc-lbl">Part 2: 44 True / False</div>
             <div class="fsc-val">${tfOk} <span>/ ${DATA.tfs.length}</span></div>
             <div class="fsc-sub">${tfAns} / ${DATA.tfs.length} answered</div>
           </div>
@@ -1703,20 +1718,27 @@
         <button class="btn-secondary" id="quizPrevBtn">← Previous: Formulas &amp; Traps</button>
         <div class="bottom-nav-actions">
           <button class="btn-secondary btn-done ${state.completed.quiz ? "is-done" : ""}" id="quizDoneBtn">${state.completed.quiz ? "✓ Completed" : "Mark Complete"}</button>
-          <button class="btn-secondary" id="quizSwitchTabBtn">${isMcq ? "Go to 44 True / False →" : "← Back to 52 MCQs"}</button>
           <button class="btn-primary" id="quizNextBtn">Next: Problems &amp; 9 Graphs →</button>
         </div>
       </div>`;
 
-    document.getElementById("tabMcq").addEventListener("click", () => { state.quizTab = "mcq"; state.quizFilter = "all"; saveState(); renderQuiz(); });
-    document.getElementById("tabTf").addEventListener("click", () => { state.quizTab = "tf"; state.quizFilter = "all"; saveState(); renderQuiz(); });
+    document.getElementById("jumpMcqBtn").addEventListener("click", () => {
+      document.getElementById("quizMcqSection")?.scrollIntoView({ behavior: "smooth", block: "start" });
+    });
+    document.getElementById("jumpTfBtn").addEventListener("click", () => {
+      document.getElementById("quizTfSection")?.scrollIntoView({ behavior: "smooth", block: "start" });
+    });
+    document.getElementById("jumpScoreBtn").addEventListener("click", () => {
+      document.getElementById("quizFinalScore")?.scrollIntoView({ behavior: "smooth", block: "center" });
+    });
     document.querySelectorAll("[data-qf]").forEach((b) => {
-      b.addEventListener("click", () => { state.quizFilter = b.dataset.qf; saveState(); renderQuiz(); });
+      b.addEventListener("click", () => { state.quizFilter = b.dataset.qf; saveState(); renderQuiz(false); });
     });
     const doResetQuiz = () => {
-      if (isMcq) state.mcqAnswers = {}; else state.tfAnswers = {};
+      state.mcqAnswers = {};
+      state.tfAnswers = {};
       saveState();
-      renderQuiz();
+      renderQuiz(false);
       window.scrollTo({ top: 0, behavior: "smooth" });
     };
     document.getElementById("resetQuizBtn").addEventListener("click", doResetQuiz);
@@ -1736,30 +1758,19 @@
         celebrateSectionComplete("Question Bank Completed!", "عاش! خلّصت بنك الأسئلة التفاعلي", e.currentTarget);
       }
     });
-    document.getElementById("quizSwitchTabBtn").addEventListener("click", () => {
-      state.quizTab = isMcq ? "tf" : "mcq";
-      state.quizFilter = "all";
-      saveState();
-      renderQuiz();
-      window.scrollTo({ top: 0, behavior: "smooth" });
-    });
     document.getElementById("quizNextBtn").addEventListener("click", () => setView("problems"));
 
-    const container = document.getElementById("quizList");
-    if (!filtered.length) {
-      container.innerHTML = `<div class="card" style="text-align:center;color:var(--muted);">No questions match this filter right now.</div>`;
-      return;
-    }
-
-    filtered.forEach((item) => {
-      const u = ansMap[item.num];
-      const answered = u !== undefined;
-      const isRight = answered && (isMcq ? u === item.answer : u === item.isTrue);
-      const card = document.createElement("div");
-      card.className = "quiz-card" + (answered ? (isRight ? " answered-ok" : " answered-bad") : "");
-
-      const hint = getSpoilerFreeHint(item);
-      if (isMcq) {
+    const mcqContainer = document.getElementById("quizMcqList");
+    if (!filteredMcqs.length) {
+      mcqContainer.innerHTML = `<div class="card" style="text-align:center;color:var(--muted);">No MCQ questions match this filter right now.</div>`;
+    } else {
+      filteredMcqs.forEach((item) => {
+        const u = state.mcqAnswers[item.num];
+        const answered = u !== undefined;
+        const isRight = answered && u === item.answer;
+        const card = document.createElement("div");
+        card.className = "quiz-card" + (answered ? (isRight ? " answered-ok" : " answered-bad") : "");
+        const hint = getSpoilerFreeHint(item);
         const longOpt = item.options.some((o) => o.html.replace(/<[^>]+>/g, "").length > 42);
         const statusPrefix = answered ? (isRight ? "✓ Correct — " : `✗ You picked ${u} • Correct `) : "";
         card.innerHTML = `
@@ -1796,18 +1807,41 @@
             const rect = btn.getBoundingClientRect();
             state.mcqAnswers[item.num] = btn.dataset.pick;
             saveState();
-            const nowAnswered = Object.keys(state.mcqAnswers).length;
-            const nowCorrect = DATA.mcqs.filter((m) => state.mcqAnswers[m.num] === m.answer).length;
-            renderQuiz();
+            const nowAnsAll = Object.keys(state.mcqAnswers).length + Object.keys(state.tfAnswers).length;
+            const nowOkAll = DATA.mcqs.filter((m) => state.mcqAnswers[m.num] === m.answer).length + DATA.tfs.filter((t) => state.tfAnswers[t.num] === t.isTrue).length;
+            renderQuiz(true);
             if (wasRight) {
               burstConfettiAtRect(rect, { count: 32, spread: 100, speedMin: 4.0, speedMax: 9.2, lift: 1.4 });
             }
-            if (nowAnswered === DATA.mcqs.length) {
-              celebrateSectionComplete(`All 52 MCQs Finished! Score: ${nowCorrect} / 52`, `خلصت كل أسئلة الاختيارات! نتيجتك: ${nowCorrect} من 52`, null);
+            if (nowAnsAll === totalQ) {
+              celebrateSectionComplete(`All 96 Questions Finished! Score: ${nowOkAll} / 96`, `عاش! خلصت الـ 96 سؤال بالكامل — نتيجتك: ${nowOkAll} من 96`, null);
             }
           });
         });
-      } else {
+
+        const hintBtn = card.querySelector(".hint-toggle-btn");
+        if (hintBtn) {
+          hintBtn.addEventListener("click", () => {
+            const box = card.querySelector(".hint-drawer");
+            const isHidden = box.classList.toggle("hidden");
+            hintBtn.textContent = isHidden ? "💡 Show Hint" : "💡 Hide Hint";
+          });
+        }
+        mcqContainer.appendChild(card);
+      });
+    }
+
+    const tfContainer = document.getElementById("quizTfList");
+    if (!filteredTfs.length) {
+      tfContainer.innerHTML = `<div class="card" style="text-align:center;color:var(--muted);">No True / False questions match this filter right now.</div>`;
+    } else {
+      filteredTfs.forEach((item) => {
+        const u = state.tfAnswers[item.num];
+        const answered = u !== undefined;
+        const isRight = answered && u === item.isTrue;
+        const card = document.createElement("div");
+        card.className = "quiz-card" + (answered ? (isRight ? " answered-ok" : " answered-bad") : "");
+        const hint = getSpoilerFreeHint(item);
         const statusPrefix = answered ? (isRight ? "✓ Correct — " : "✗ Incorrect • Correct ") : "";
         card.innerHTML = `
           <div class="quiz-head"><span class="q-badge">T/F ${String(item.num).padStart(2, "0")}</span><span class="q-tag-txt">${escapeHtml(item.tag)}</span></div>
@@ -1836,29 +1870,36 @@
             const rect = btn.getBoundingClientRect();
             state.tfAnswers[item.num] = pickedVal;
             saveState();
-            const nowAnswered = Object.keys(state.tfAnswers).length;
-            const nowCorrect = DATA.tfs.filter((t) => state.tfAnswers[t.num] === t.isTrue).length;
-            renderQuiz();
+            const nowAnsAll = Object.keys(state.mcqAnswers).length + Object.keys(state.tfAnswers).length;
+            const nowOkAll = DATA.mcqs.filter((m) => state.mcqAnswers[m.num] === m.answer).length + DATA.tfs.filter((t) => state.tfAnswers[t.num] === t.isTrue).length;
+            renderQuiz(true);
             if (wasRight) {
               burstConfettiAtRect(rect, { count: 32, spread: 100, speedMin: 4.0, speedMax: 9.2, lift: 1.4 });
             }
-            if (nowAnswered === DATA.tfs.length) {
-              celebrateSectionComplete(`All 44 T/F Finished! Score: ${nowCorrect} / 44`, `خلصت كل أسئلة الصح والغلط! نتيجتك: ${nowCorrect} من 44`, null);
+            if (nowAnsAll === totalQ) {
+              celebrateSectionComplete(`All 96 Questions Finished! Score: ${nowOkAll} / 96`, `عاش! خلصت الـ 96 سؤال بالكامل — نتيجتك: ${nowOkAll} من 96`, null);
             }
           });
         });
-      }
 
-      const hintBtn = card.querySelector(".hint-toggle-btn");
-      if (hintBtn) {
-        hintBtn.addEventListener("click", () => {
-          const box = card.querySelector(".hint-drawer");
-          const isHidden = box.classList.toggle("hidden");
-          hintBtn.textContent = isHidden ? "💡 Show Hint" : "💡 Hide Hint";
-        });
-      }
-      container.appendChild(card);
-    });
+        const hintBtn = card.querySelector(".hint-toggle-btn");
+        if (hintBtn) {
+          hintBtn.addEventListener("click", () => {
+            const box = card.querySelector(".hint-drawer");
+            const isHidden = box.classList.toggle("hidden");
+            hintBtn.textContent = isHidden ? "💡 Show Hint" : "💡 Hide Hint";
+          });
+        }
+        tfContainer.appendChild(card);
+      });
+    }
+
+    if (prevScrollY !== null) {
+      window.scrollTo({ top: prevScrollY, behavior: "instant" });
+    } else if (state.quizTab === "tf") {
+      state.quizTab = "mcq";
+      setTimeout(() => document.getElementById("quizTfSection")?.scrollIntoView({ behavior: "smooth", block: "start" }), 60);
+    }
   }
 
   // ==================== VIEW 6: PROBLEMS, TABLES & 9 GRAPHS + AI GRADER ====================
