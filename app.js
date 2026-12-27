@@ -18,7 +18,7 @@
     sidebarCollapsed: false,
     hideAr: true,
     langPromptSeen: false,
-    hideProbSols: false,
+    hideProbSols: true,
     mockMcq: {},
     mockTf: {},
     mockGraded: false,
@@ -448,7 +448,7 @@
         onOpen: () => setView("chapters", { chapterIdx: idx }),
       })),
       { key: "cheat", titleEn: "Master Formulas, Live Calculator & Top 12 Traps", titleAr: "ورقتا القوانين + حاسبة المرونات + أشهر 12 فخ", onOpen: () => setView("cheatsheet") },
-      { key: "quiz", titleEn: "Interactive Question Bank (52 MCQs + 44 T/F)", titleAr: "بنك الأسئلة التفاعلي بالتصحيح الفوري", onOpen: () => setView("quiz") },
+      { key: "quiz", titleEn: "Unified Quiz & Problems Hub (96 Qs + 17 AI-Graded Problems)", titleAr: "بنك الأسئلة والمسائل والرسومات كله في مكان واحد بالتصحيح الفوري والـ AI", onOpen: () => setView("quiz") },
       { key: "mock", titleEn: "Full 60-Minute Mock Final Exam (40 Marks)", titleAr: "نموذج امتحان فاينال تجريبي بمؤقت حقيقي", onOpen: () => setView("mock") },
     ];
 
@@ -498,7 +498,7 @@
         <div class="cta-row" style="margin-top:18px;">
           <button class="btn-primary" id="goChaptersBtn">▤ Start Chapter 01</button>
           <button class="btn-secondary" id="goMindMapsBtn">⑂ Open Interactive Mind Maps</button>
-          <button class="btn-secondary" id="goQuizBtn">✓ Practice 96 Questions</button>
+          <button class="btn-secondary" id="goQuizBtn">✓ Quiz &amp; Problems (113)</button>
           <button class="btn-secondary" id="goMockBtn">⏱ Start Mock Final Exam</button>
         </div>
       </div>`;
@@ -1412,7 +1412,7 @@
         <button class="btn-secondary" id="cheatPrevBtn">← Back to Ch 06 Mind Map</button>
         <div class="bottom-nav-actions">
           <button class="btn-secondary btn-done ${isDone ? "is-done" : ""}" id="cheatDoneBtn">${isDone ? "✓ Completed" : "Mark Complete"}</button>
-          <button class="btn-primary" id="cheatNextBtn">Next: Question Bank (96) →</button>
+          <button class="btn-primary" id="cheatNextBtn">Next: Quiz &amp; Problems (113) →</button>
         </div>
       </div>`;
 
@@ -1598,6 +1598,8 @@
   }
 
   function renderQuiz(preserveScroll = false) {
+    if (!state.aiGrades) state.aiGrades = {};
+    if (!state.aiDrafts) state.aiDrafts = {};
     const prevScrollY = preserveScroll ? window.scrollY : null;
 
     let mcqOk = 0, mcqBad = 0, mcqAns = 0;
@@ -1638,17 +1640,18 @@
     appRoot.innerHTML = `
       <div class="section-head">
         <div>
-          <div class="sh-kicker">UNIFIED QUESTION BANK • 96 QUESTIONS • SINGLE ATTEMPT</div>
-          <div class="sh-title">Active-Recall Question Bank (52 MCQs + 44 True / False)</div>
-          <div class="ar-only" dir="rtl" style="font-size:12.5px;color:#94A3B8;margin-top:2px;text-align:left;">بنك الـ 96 سؤال بالكامل في صفحة واحدة: 52 اختياري وتحتيهم 44 صح وغلط مع إجمالي نتيجتك في الآخر</div>
+          <div class="sh-kicker">UNIFIED PRACTICE &amp; GRADING HUB • 52 MCQs + 44 T/F + 17 AI-GRADED PROBLEMS</div>
+          <div class="sh-title">Quiz, True/False &amp; Written Problems — All in One Place</div>
+          <div class="ar-only" dir="rtl" style="font-size:12.5px;color:#94A3B8;margin-top:2px;text-align:left;">كل الاختيارات والصح والغلط والمسائل والرسومات وتصحيح الـ AI وإجمالي النتيجة في مكان واحد</div>
         </div>
-        <div class="sh-en">One Attempt Per Question (Locked Once Picked)<br>Use Reset to Start a Fresh Attempt</div>
+        <div class="sh-en">One Attempt Per Question + AI Written Grader<br>Unified Final Result at the Bottom</div>
       </div>
 
       <div class="ch-tabs">
-        <button class="ch-tab active" id="jumpMcqBtn">Part 1: 52 Multiple Choice (${mcqAns}/${DATA.mcqs.length})</button>
+        <button class="ch-tab active" id="jumpMcqBtn">Part 1: 52 MCQs (${mcqAns}/${DATA.mcqs.length})</button>
         <button class="ch-tab" id="jumpTfBtn">Part 2: 44 True / False (${tfAns}/${DATA.tfs.length}) ↓</button>
-        <button class="ch-tab" id="jumpScoreBtn">Final Result (${totalOk}/${totalQ}) ↓</button>
+        <button class="ch-tab" id="jumpProbBtn">Part 3: 17 Problems &amp; 9 Graphs (AI) ↓</button>
+        <button class="ch-tab" id="jumpScoreBtn">Final Result ↓</button>
       </div>
 
       <div class="quiz-bar">
@@ -1667,7 +1670,7 @@
 
       <div class="section-head" id="quizMcqSection" style="margin-top:6px;">
         <div>
-          <div class="sh-kicker">PART 1 OF 2 • MULTIPLE CHOICE</div>
+          <div class="sh-kicker">PART 1 OF 3 • MULTIPLE CHOICE</div>
           <div class="sh-title">Part 1: 52 Multiple Choice Questions (MCQs)</div>
           <div class="ar-only" dir="rtl" style="font-size:12px;color:#94A3B8;margin-top:2px;text-align:left;">الجزء الأول: 52 سؤال اختيارات من متعدد</div>
         </div>
@@ -1675,9 +1678,9 @@
       </div>
       <div class="q-list" id="quizMcqList"></div>
 
-      <div class="section-head" id="quizTfSection" style="margin-top:24px;">
+      <div class="section-head" id="quizTfSection" style="margin-top:26px;">
         <div>
-          <div class="sh-kicker">PART 2 OF 2 • TRUE OR FALSE</div>
+          <div class="sh-kicker">PART 2 OF 3 • TRUE OR FALSE</div>
           <div class="sh-title">Part 2: 44 True / False Questions</div>
           <div class="ar-only" dir="rtl" style="font-size:12px;color:#94A3B8;margin-top:2px;text-align:left;">الجزء الثاني: 44 سؤال صح وغلط</div>
         </div>
@@ -1685,14 +1688,93 @@
       </div>
       <div class="q-list" id="quizTfList"></div>
 
-      <div class="final-score-card" id="quizFinalScore">
+      <div class="section-head" id="quizProbSection" style="margin-top:28px;">
+        <div>
+          <div class="sh-kicker">PART 3 OF 3 • AI-GRADED WRITTEN PROBLEMS &amp; 9 GRAPHS</div>
+          <div class="sh-title">Part 3: 8 Problems (Tables &amp; Elasticity) + 9 Show Graphically</div>
+          <div class="ar-only" dir="rtl" style="font-size:12px;color:#94A3B8;margin-top:2px;text-align:left;">الجزء الثالث: المسائل المقالية والـ 9 رسومات — الحل مخفي لحد ما تحل وتصحح بالـ AI (مع Hint سريع تحت كل مسألة)</div>
+        </div>
+        <button class="btn-secondary" id="toggleProbSolBtn">${state.hideProbSols ? "👁 Show All Model Solutions" : "🔒 Hide Solutions (Exam Mode)"}</button>
+      </div>
+      <div class="ch-body" id="probWrap">${DATA.problemsHtml}</div>
+
+      <div class="final-score-card" id="quizFinalScore"></div>
+
+      <div class="bottom-nav-bar">
+        <button class="btn-secondary" id="quizPrevBtn">← Previous: Formulas &amp; Traps</button>
+        <div class="bottom-nav-actions">
+          <button class="btn-secondary btn-done ${state.completed.quiz ? "is-done" : ""}" id="quizDoneBtn">${state.completed.quiz ? "✓ Completed" : "Mark Complete"}</button>
+          <button class="btn-primary" id="quizNextBtn">Next: Mock Final Exam (60m) →</button>
+        </div>
+      </div>`;
+
+    document.getElementById("jumpMcqBtn").addEventListener("click", () => {
+      document.getElementById("quizMcqSection")?.scrollIntoView({ behavior: "smooth", block: "start" });
+    });
+    document.getElementById("jumpTfBtn").addEventListener("click", () => {
+      document.getElementById("quizTfSection")?.scrollIntoView({ behavior: "smooth", block: "start" });
+    });
+    document.getElementById("jumpProbBtn").addEventListener("click", () => {
+      document.getElementById("quizProbSection")?.scrollIntoView({ behavior: "smooth", block: "start" });
+    });
+    document.getElementById("jumpScoreBtn").addEventListener("click", () => {
+      document.getElementById("quizFinalScore")?.scrollIntoView({ behavior: "smooth", block: "center" });
+    });
+    document.querySelectorAll("[data-qf]").forEach((b) => {
+      b.addEventListener("click", () => { state.quizFilter = b.dataset.qf; saveState(); renderQuiz(false); });
+    });
+    document.getElementById("toggleProbSolBtn").addEventListener("click", () => {
+      state.hideProbSols = !state.hideProbSols;
+      saveState();
+      renderQuiz(true);
+    });
+    document.getElementById("quizPrevBtn").addEventListener("click", () => setView("cheatsheet"));
+    document.getElementById("quizDoneBtn").addEventListener("click", (e) => {
+      const nextDone = !state.completed.quiz;
+      state.completed.quiz = nextDone;
+      saveState();
+      updateProgressUI();
+      e.currentTarget.classList.toggle("is-done", nextDone);
+      e.currentTarget.textContent = nextDone ? "✓ Completed" : "Mark Complete";
+      if (nextDone) {
+        e.currentTarget.classList.remove("done-pop");
+        void e.currentTarget.offsetWidth;
+        e.currentTarget.classList.add("done-pop");
+        celebrateSectionComplete("Quiz & Problems Completed!", "عاش! خلّصت بنك الأسئلة والمسائل بالكامل", e.currentTarget);
+      }
+    });
+    document.getElementById("quizNextBtn").addEventListener("click", () => setView("mock"));
+
+    // Attach AI Grader to all 17 Problems & Graphs cards
+    const wrap = document.getElementById("probWrap");
+    const probCards = Array.from(wrap.querySelectorAll(".card.card-ltr, .sg-card"));
+    const probCardIds = [];
+
+    function updateUnifiedFinalCard() {
+      const box = document.getElementById("quizFinalScore");
+      if (!box) return;
+      let aiCount = 0, aiSum = 0, aiMax = 0;
+      probCardIds.forEach((cid) => {
+        const g = state.aiGrades[cid];
+        if (g) {
+          aiCount++;
+          aiSum += g.score;
+          aiMax += g.maxScore;
+        }
+      });
+      const aiPct = aiMax > 0 ? Math.round((aiSum / aiMax) * 100) : 0;
+      const combinedMax = totalQ + probCardIds.length * 10;
+      const combinedScore = totalOk + aiSum;
+      const combinedPct = Math.round((combinedScore / combinedMax) * 100);
+
+      box.innerHTML = `
         <div class="fsc-head">
           <div>
-            <div class="fsc-kicker">FINAL RESULT SUMMARY <span class="ar-only" dir="rtl">• إجمالي النتيجة</span></div>
-            <div class="fsc-title">Total Question Bank Score: ${totalOk} / ${totalQ} (${totalPct}%)</div>
-            <div class="ar-only" dir="rtl" style="font-size:12px;color:#94A3B8;margin-top:2px;text-align:left;">إجمالي درجتك في بنك الأسئلة بالكامل: ${totalOk} من ${totalQ} (${totalPct}%) — تم حل ${totalAns} سؤال</div>
+            <div class="fsc-kicker">UNIFIED FINAL RESULT SUMMARY <span class="ar-only" dir="rtl">• إجمالي نتيجتك في الاختيارات والصح والغلط والمسائل</span></div>
+            <div class="fsc-title">Objective: ${totalOk} / ${totalQ} (${totalPct}%) · AI Written: ${aiSum} / ${probCardIds.length * 10}</div>
+            <div class="ar-only" dir="rtl" style="font-size:12px;color:#94A3B8;margin-top:2px;text-align:left;">إجمالي الاختيارات والصح والغلط: ${totalOk}/${totalQ} • تصحيح المسائل بالـ AI: ${aiSum}/${probCardIds.length * 10} (${aiCount} من ${probCardIds.length} تم تصحيحهم)</div>
           </div>
-          <button class="btn-secondary" id="resetQuizBottomBtn" style="padding:7px 13px;font-size:12px;">↻ Reset &amp; Try Again</button>
+          <button class="btn-secondary" id="resetQuizBottomBtn" style="padding:7px 13px;font-size:12px;">↻ Reset All</button>
         </div>
         <div class="fsc-grid">
           <div class="fsc-box">
@@ -1706,59 +1788,26 @@
             <div class="fsc-sub">${tfAns} / ${DATA.tfs.length} answered</div>
           </div>
           <div class="fsc-box fsc-total">
-            <div class="fsc-lbl">Total Bank Score</div>
-            <div class="fsc-val">${totalOk} <span>/ ${totalQ}</span></div>
-            <div class="fsc-sub">${totalPct}% overall (${totalAns}/${totalQ} answered)</div>
+            <div class="fsc-lbl">Part 3: 17 AI Problems</div>
+            <div class="fsc-val">${aiSum} <span>/ ${probCardIds.length * 10}</span></div>
+            <div class="fsc-sub">${aiCount} / ${probCardIds.length} graded (${aiPct}%)</div>
           </div>
         </div>
-        <div class="fsc-bar"><div class="fsc-bar-fill" style="width:${totalPct}%;"></div></div>
-      </div>
+        <div class="fsc-bar"><div class="fsc-bar-fill" style="width:${combinedPct}%;"></div></div>`;
 
-      <div class="bottom-nav-bar">
-        <button class="btn-secondary" id="quizPrevBtn">← Previous: Formulas &amp; Traps</button>
-        <div class="bottom-nav-actions">
-          <button class="btn-secondary btn-done ${state.completed.quiz ? "is-done" : ""}" id="quizDoneBtn">${state.completed.quiz ? "✓ Completed" : "Mark Complete"}</button>
-          <button class="btn-primary" id="quizNextBtn">Next: Problems &amp; 9 Graphs →</button>
-        </div>
-      </div>`;
+      const resetBottom = document.getElementById("resetQuizBottomBtn");
+      if (resetBottom) resetBottom.addEventListener("click", doResetQuiz);
+    }
 
-    document.getElementById("jumpMcqBtn").addEventListener("click", () => {
-      document.getElementById("quizMcqSection")?.scrollIntoView({ behavior: "smooth", block: "start" });
-    });
-    document.getElementById("jumpTfBtn").addEventListener("click", () => {
-      document.getElementById("quizTfSection")?.scrollIntoView({ behavior: "smooth", block: "start" });
-    });
-    document.getElementById("jumpScoreBtn").addEventListener("click", () => {
-      document.getElementById("quizFinalScore")?.scrollIntoView({ behavior: "smooth", block: "center" });
-    });
-    document.querySelectorAll("[data-qf]").forEach((b) => {
-      b.addEventListener("click", () => { state.quizFilter = b.dataset.qf; saveState(); renderQuiz(false); });
-    });
     const doResetQuiz = () => {
       state.mcqAnswers = {};
       state.tfAnswers = {};
+      probCardIds.forEach((cid) => { delete state.aiGrades[cid]; delete state.aiDrafts[cid]; });
       saveState();
       renderQuiz(false);
       window.scrollTo({ top: 0, behavior: "smooth" });
     };
     document.getElementById("resetQuizBtn").addEventListener("click", doResetQuiz);
-    document.getElementById("resetQuizBottomBtn").addEventListener("click", doResetQuiz);
-    document.getElementById("quizPrevBtn").addEventListener("click", () => setView("cheatsheet"));
-    document.getElementById("quizDoneBtn").addEventListener("click", (e) => {
-      const nextDone = !state.completed.quiz;
-      state.completed.quiz = nextDone;
-      saveState();
-      updateProgressUI();
-      e.currentTarget.classList.toggle("is-done", nextDone);
-      e.currentTarget.textContent = nextDone ? "✓ Completed" : "Mark Complete";
-      if (nextDone) {
-        e.currentTarget.classList.remove("done-pop");
-        void e.currentTarget.offsetWidth;
-        e.currentTarget.classList.add("done-pop");
-        celebrateSectionComplete("Question Bank Completed!", "عاش! خلّصت بنك الأسئلة التفاعلي", e.currentTarget);
-      }
-    });
-    document.getElementById("quizNextBtn").addEventListener("click", () => setView("problems"));
 
     const mcqContainer = document.getElementById("quizMcqList");
     if (!filteredMcqs.length) {
@@ -1894,15 +1943,197 @@
       });
     }
 
+    const PROB_PROMPTS = [
+      {
+        q: "(a) Fill in the missing TP, AP, and MP values in the short-run production schedule (L = 0..7). (b) Identify after which worker diminishing marginal returns sets in.",
+        hintEn: "AP = TP ÷ L · MP = ΔTP ÷ ΔL · Diminishing returns begins right after Max MP.",
+        hintAr: "AP = TP ÷ L · MP = ΔTP ÷ ΔL · تناقص الغلة يبدأ مباشرة بعد أقصى MP.",
+      },
+      {
+        q: "Complete the short-run cost schedule for Q = 0..5 given: Q=0 (TVC=0, TC=50); Q=1 (TVC=20, TC=70); Q=2 (TC=100, MC=30); Q=3 (TVC=90, AVC=30, MC=40); Q=4 (TC=190, AFC=12.50, ATC=47.50); Q=5 (TC=290, MC=100).",
+        hintEn: "At Q=0, TC = TFC (same in every row) · TC = TFC + TVC · MC = ΔTC ÷ ΔQ.",
+        hintAr: "عند Q=0 تكون TC=TFC (ثابتة في كل الصفوف) · TC = TFC + TVC · MC = ΔTC ÷ ΔQ.",
+      },
+      {
+        q: "(1) Income +10% ⇒ Qd +22%: find IED & classify. (2) Pizza P drops $5 → $4.50, Qd rises 100 → 120: find Midpoint PED, classify & TR effect. (3) Sony P drops $2000 → $1500, Panasonic Qd falls 2800 → 1900: find Midpoint CPED & relationship.",
+        hintEn: "Ready % ⇒ %ΔQ ÷ %ΔI · Two prices/qtys ⇒ Midpoint (ΔQ/ΔP)×((P₁+P₂)/(Q₁+Q₂)).",
+        hintAr: "نسب جاهزة ← %ΔQ ÷ %ΔI · سعرين وكميتين ← قانون المنتصف.",
+      },
+      {
+        q: "(A) Income rises $3,000 → $5,000: Carrots Qd 15→10, Meat Qd 5→8, Milk Qd 10→11. Compute Midpoint IED & classify each good. (B) State the CPED sign rule for substitutes, complements, and unrelated goods.",
+        hintEn: "IED < 0 Inferior · 0 < IED < 1 Necessity · IED > 1 Luxury · CPED > 0 Substitutes · < 0 Complements.",
+        hintAr: "IED سالبة رديئة · موجبة <1 ضرورية · >1 كمالية · CPED موجبة بدائل · سالبة مكملات.",
+      },
+      {
+        q: "Given Books Market (P: Qd, Qs): $4:(135,26), $5:(104,53), $6:(81,81), $7:(68,98), $8:(53,110), $9:(39,121). (a) Find equilibrium P* & Q*. (b) At P=$5 what occurs & by how much? (c) At P=$8 what occurs?",
+        hintEn: "Equilibrium where Qd = Qs · Below P* ⇒ Shortage (Qd − Qs) · Above P* ⇒ Surplus (Qs − Qd).",
+        hintAr: "التوازن عند Qd = Qs · تحت التوازن عجز (Qd − Qs) · فوقه فائض (Qs − Qd).",
+      },
+      {
+        q: "Classify as Microeconomics or Macroeconomics: (1) Store cuts prices, (2) National unemployment rate, (3) Firm hires workers, (4) Egypt GDP growth, (5) Family buys smaller car due to fuel price, (6) National inflation rate.",
+        hintEn: "Single firm, household, or market = Micro · National GDP, inflation, unemployment = Macro.",
+        hintAr: "شركة أو فرد أو سوق واحد = جزئي (Micro) · تضخم وبطالة وGDP = كلي (Macro).",
+      },
+      {
+        q: "Given Q=0 (TC=100); Q=1 (TVC=40); Q=2 (MC=30); Q=3 (AVC=30); Q=4 (TC=240). Compute TFC, TVC, TC, AFC, AVC, ATC, and MC for all rows.",
+        hintEn: "Start at Q=0 ⇒ TFC = 100 in all rows · Use TVC = AVC × Q and TC_new = TC_old + MC.",
+        hintAr: "ابدأ من Q=0 لتجد TFC=100 في كل الصفوف · TVC = AVC × Q · TC = TFC + TVC.",
+      },
+      {
+        q: "(A) Supply price rises $10 → $14 & Qs rises 50 → 70. Compute Midpoint PES & classify. (B) If demand is Inelastic (|PED| = 0.6), should the seller raise or cut price to boost Total Revenue?",
+        hintEn: "Midpoint PES = (ΔQs/ΔP)×((P₁+P₂)/(Qs₁+Qs₂)) · Inelastic demand ⇒ P & TR move in SAME direction.",
+        hintAr: "قانون المنتصف لمرونة العرض · في الطلب غير المرن يتحرك السعر والإيراد في نفس الاتجاه.",
+      },
+    ];
+
+    let probCounter = 0;
+    probCards.forEach((cardEl, idx) => {
+      const isGraph = cardEl.classList.contains("sg-card");
+      const cid = isGraph ? `sg_${idx}` : `prob_${idx}`;
+      probCardIds.push(cid);
+
+      const titleEl = cardEl.querySelector(".card-title span") || cardEl.querySelector(".q-num");
+      const stemEl = cardEl.querySelector(".q-stem");
+      const titleText = ((titleEl ? titleEl.textContent : `Item ${idx + 1}`) + (stemEl ? " — " + stemEl.textContent : "")).replace(/\s+/g, " ").trim();
+      const fullCardText = cardEl.textContent.replace(/\s+/g, " ").trim();
+      const savedGrade = state.aiGrades[cid];
+      const savedDraft = state.aiDrafts[cid] || "";
+      const shouldHideSolution = state.hideProbSols && !savedGrade;
+
+      let hintEn = "Name which curve(s) shift, shift direction (right/left or binding ceiling/floor), and exact effect on P* & Q*.";
+      let hintAr = "حدد المنحنى الذي ينتقل واتجاه الانتقال (أو السقف/الأرضية) وأثره على سعر وكمية التوازن.";
+
+      // Wrap official model solution so it stays completely hidden until graded (or Show All Solutions)
+      let solWrapper = null;
+      if (isGraph) {
+        solWrapper = cardEl.querySelector(".sg-body");
+        if (solWrapper) {
+          solWrapper.classList.add("sol-content");
+          if (shouldHideSolution) solWrapper.classList.add("hidden");
+        }
+      } else {
+        const meta = PROB_PROMPTS[probCounter] || null;
+        probCounter++;
+        if (meta) {
+          hintEn = meta.hintEn;
+          hintAr = meta.hintAr;
+        }
+        const cardTitleNode = cardEl.querySelector(".card-title");
+        const childrenToWrap = Array.from(cardEl.children).filter((ch) => ch !== cardTitleNode);
+        solWrapper = document.createElement("div");
+        solWrapper.className = "sol-content" + (shouldHideSolution ? " hidden" : "");
+        childrenToWrap.forEach((ch) => solWrapper.appendChild(ch));
+        if (meta) {
+          const promptBox = document.createElement("div");
+          promptBox.className = "prob-clean-prompt";
+          promptBox.innerHTML = `<strong>Question:</strong> ${escapeHtml(meta.q)}`;
+          cardEl.appendChild(promptBox);
+        }
+        cardEl.appendChild(solWrapper);
+      }
+
+      const panel = document.createElement("div");
+      panel.className = "ai-grader-wrap";
+      panel.innerHTML = `
+        <div class="ai-grader-top">
+          <button class="ai-toggle-btn" type="button">
+            <span>✨ ${savedGrade ? "Edit Answer / Re-Grade with AI" : (isGraph ? "Write Your Shift & P*/Q* Comment — Grade with AI" : "Write Your Solution — Grade with AI")}</span>
+            ${savedGrade ? `<span class="ai-mini-pill ${savedGrade.verdict === "correct" ? "ok" : (savedGrade.verdict === "partial" ? "part" : "bad")}">${savedGrade.score}/${savedGrade.maxScore}</span>` : ""}
+          </button>
+          <button class="peek-btn hint-toggle-btn" type="button" style="margin-top:0;">💡 Show Hint</button>
+        </div>
+        <div class="hint-drawer hidden">
+          <div class="hint-en"><strong>Hint:</strong> ${escapeHtml(hintEn)}</div>
+          <div class="ar-line">${escapeHtml(hintAr)}</div>
+        </div>
+        <div class="ai-grader-body ${savedGrade ? "" : "hidden"}">
+          <textarea class="ai-input" rows="${isGraph ? 3 : 4}" placeholder="${isGraph ? "Write in English only — e.g.: Supply shifts RIGHT (S1 → S2) due to lower input cost. As a result, Equilibrium Price (P*) FALLS and Equilibrium Quantity (Q*) RISES." : "Write your answer in English only (numbers, formula steps, and classification)..."}">${escapeHtml(savedDraft)}</textarea>
+          <div class="ai-btn-row">
+            <button class="btn-primary ai-submit-btn" type="button">✨ Grade with AI (/10)</button>
+            <span class="ai-status-txt"></span>
+          </div>
+          <div class="ai-res-slot">${renderAiResultHtml(savedGrade)}</div>
+        </div>`;
+
+      const toggleBtn = panel.querySelector(".ai-toggle-btn");
+      const hintBtn = panel.querySelector(".hint-toggle-btn");
+      const hintBox = panel.querySelector(".hint-drawer");
+      const bodyEl = panel.querySelector(".ai-grader-body");
+      const inputEl = panel.querySelector(".ai-input");
+      const submitBtn = panel.querySelector(".ai-submit-btn");
+      const statusEl = panel.querySelector(".ai-status-txt");
+      const resSlot = panel.querySelector(".ai-res-slot");
+
+      hintBtn.addEventListener("click", () => {
+        const isHidden = hintBox.classList.toggle("hidden");
+        hintBtn.textContent = isHidden ? "💡 Show Hint" : "💡 Hide Hint";
+      });
+      toggleBtn.addEventListener("click", () => {
+        bodyEl.classList.toggle("hidden");
+        if (!bodyEl.classList.contains("hidden")) inputEl.focus();
+      });
+      inputEl.addEventListener("input", () => {
+        state.aiDrafts[cid] = inputEl.value;
+        saveState();
+      });
+      submitBtn.addEventListener("click", async () => {
+        const ans = inputEl.value.trim();
+        if (ans.length < 3) {
+          statusEl.textContent = "Write your answer in English first.";
+          statusEl.style.color = "var(--coral)";
+          return;
+        }
+        if (/[\u0600-\u06FF]/.test(ans)) {
+          statusEl.innerHTML = 'Please write your answer in <strong>English only</strong> (the exam is in English). <span class="ar-only" dir="rtl">— اكتب إجابتك بالإنجليزي فقط لأن الامتحان بالإنجليزي.</span>';
+          statusEl.style.color = "var(--amber)";
+          return;
+        }
+        submitBtn.disabled = true;
+        submitBtn.textContent = "⏳ Grading with AI...";
+        statusEl.textContent = "";
+        try {
+          const result = await requestAIGrade({
+            title: titleText.slice(0, 260),
+            question: titleText.slice(0, 1200),
+            modelAnswer: fullCardText.slice(0, 2800),
+            studentAnswer: ans,
+            maxScore: 10,
+          });
+          state.aiGrades[cid] = result;
+          state.aiDrafts[cid] = ans;
+          saveState();
+          resSlot.innerHTML = renderAiResultHtml(result);
+          updateUnifiedFinalCard();
+          if (solWrapper) solWrapper.classList.remove("hidden");
+          if (result.score >= 8) {
+            burstConfettiAtRect(submitBtn.getBoundingClientRect(), { count: 36, spread: 105, speedMin: 4.2, speedMax: 9.8, lift: 1.5 });
+          }
+        } catch (err) {
+          statusEl.textContent = err.message || "Could not grade right now.";
+          statusEl.style.color = "var(--coral)";
+        } finally {
+          submitBtn.disabled = false;
+          submitBtn.textContent = "✨ Grade with AI (/10)";
+        }
+      });
+
+      cardEl.appendChild(panel);
+    });
+
+    updateUnifiedFinalCard();
+
     if (prevScrollY !== null) {
       window.scrollTo({ top: prevScrollY, behavior: "instant" });
     } else if (state.quizTab === "tf") {
       state.quizTab = "mcq";
       setTimeout(() => document.getElementById("quizTfSection")?.scrollIntoView({ behavior: "smooth", block: "start" }), 60);
+    } else if (state.quizTab === "problems") {
+      state.quizTab = "mcq";
+      setTimeout(() => document.getElementById("quizProbSection")?.scrollIntoView({ behavior: "smooth", block: "start" }), 60);
     }
   }
 
-  // ==================== VIEW 6: PROBLEMS, TABLES & 9 GRAPHS + AI GRADER ====================
+  // ==================== AI GRADER HELPERS ====================
   async function requestAIGrade(payload) {
     const res = await fetch("/api/grade", {
       method: "POST",
@@ -1930,166 +2161,6 @@
         <div class="ai-fb-en">${escapeHtml(res.feedbackEn || "")}</div>
         ${res.feedbackAr ? `<div class="ar-line ai-fb-ar">${escapeHtml(res.feedbackAr)}</div>` : ""}
       </div>`;
-  }
-
-  function renderProblems() {
-    if (!state.aiGrades) state.aiGrades = {};
-    if (!state.aiDrafts) state.aiDrafts = {};
-
-    appRoot.innerHTML = `
-      <div class="section-head">
-        <div>
-          <div class="sh-kicker">WRITTEN EXAM PRACTICE • AI-GRADED TABLES, ELASTICITY &amp; 9 GRAPHS</div>
-          <div class="sh-title">Written Exam Bank: Production/Cost Tables, Elasticity &amp; 9 Graphs</div>
-          <div class="ar-only" dir="rtl" style="font-size:12.5px;color:#94A3B8;margin-top:2px;text-align:left;">اكتب إجابتك تحت أي مسألة أو رسمة وخلي الذكاء الاصطناعي يصححها على نموذج الدكتورة فوراً</div>
-        </div>
-        <button class="btn-secondary" id="toggleProbSolBtn">${state.hideProbSols ? "Show All Solutions" : "Practice Mode (Blur Solutions)"}</button>
-      </div>
-      <div class="ch-body ${state.hideProbSols ? "hide-sols" : ""}" id="probWrap">${DATA.problemsHtml}</div>
-
-      <div class="final-score-card" id="probAiSummary"></div>
-
-      <div class="bottom-nav-bar">
-        <button class="btn-secondary" id="probPrevBtn">← Previous: Question Bank (96)</button>
-        <div class="bottom-nav-actions">
-          <button class="btn-primary" id="probNextBtn">Next: Mock Final Exam (60m) →</button>
-        </div>
-      </div>`;
-
-    document.getElementById("toggleProbSolBtn").addEventListener("click", () => {
-      state.hideProbSols = !state.hideProbSols;
-      saveState();
-      renderProblems();
-    });
-    document.getElementById("probPrevBtn").addEventListener("click", () => setView("quiz"));
-    document.getElementById("probNextBtn").addEventListener("click", () => setView("mock"));
-
-    // Attach interactive AI Grader to all 17 Problem & Show Graphically cards
-    const wrap = document.getElementById("probWrap");
-    const cards = Array.from(wrap.querySelectorAll(".card.card-ltr, .sg-card"));
-    const cardIds = [];
-
-    function updateProbSummary() {
-      const box = document.getElementById("probAiSummary");
-      if (!box) return;
-      let gradedCount = 0, sumScore = 0, sumMax = 0;
-      cardIds.forEach((cid) => {
-        const g = state.aiGrades[cid];
-        if (g) {
-          gradedCount++;
-          sumScore += g.score;
-          sumMax += g.maxScore;
-        }
-      });
-      const pct = sumMax > 0 ? Math.round((sumScore / sumMax) * 100) : 0;
-      box.innerHTML = `
-        <div class="fsc-head">
-          <div>
-            <div class="fsc-kicker">AI WRITTEN PRACTICE SCORE <span class="ar-only" dir="rtl">• نتيجة تصحيح المسائل والرسومات بالذكاء الاصطناعي</span></div>
-            <div class="fsc-title">${gradedCount > 0 ? `Graded ${gradedCount} / ${cardIds.length} Written Items — ${sumScore} / ${sumMax} (${pct}%)` : `Write &amp; Grade Any of the ${cardIds.length} Problems or Graphs with AI`}</div>
-          </div>
-          ${gradedCount > 0 ? `<button class="btn-secondary" id="resetProbAiBtn" style="padding:6px 12px;font-size:12px;">↻ Reset AI Grades</button>` : ""}
-        </div>
-        <div class="fsc-bar"><div class="fsc-bar-fill" style="width:${pct}%;"></div></div>`;
-      const rBtn = document.getElementById("resetProbAiBtn");
-      if (rBtn) {
-        rBtn.addEventListener("click", () => {
-          cardIds.forEach((cid) => { delete state.aiGrades[cid]; delete state.aiDrafts[cid]; });
-          saveState();
-          renderProblems();
-        });
-      }
-    }
-
-    cards.forEach((cardEl, idx) => {
-      const isGraph = cardEl.classList.contains("sg-card");
-      const cid = isGraph ? `sg_${idx}` : `prob_${idx}`;
-      cardIds.push(cid);
-
-      const titleEl = cardEl.querySelector(".card-title span") || cardEl.querySelector(".q-num");
-      const stemEl = cardEl.querySelector(".q-stem");
-      const titleText = ((titleEl ? titleEl.textContent : `Item ${idx + 1}`) + (stemEl ? " — " + stemEl.textContent : "")).replace(/\s+/g, " ").trim();
-      const fullCardText = cardEl.textContent.replace(/\s+/g, " ").trim();
-      const savedGrade = state.aiGrades[cid];
-      const savedDraft = state.aiDrafts[cid] || "";
-
-      const panel = document.createElement("div");
-      panel.className = "ai-grader-wrap";
-      panel.innerHTML = `
-        <div class="ai-grader-top">
-          <button class="ai-toggle-btn" type="button">
-            <span>✨ ${savedGrade ? "Edit Answer / Re-Grade with AI" : (isGraph ? "Write Your Shift & P*/Q* Comment — Grade with AI" : "Write Your Solution — Grade with AI")}</span>
-            ${savedGrade ? `<span class="ai-mini-pill ${savedGrade.verdict === "correct" ? "ok" : (savedGrade.verdict === "partial" ? "part" : "bad")}">${savedGrade.score}/${savedGrade.maxScore}</span>` : ""}
-          </button>
-        </div>
-        <div class="ai-grader-body ${savedGrade ? "" : "hidden"}">
-          <textarea class="ai-input" rows="${isGraph ? 3 : 4}" placeholder="${isGraph ? "Example: Supply shifts RIGHT (S1 → S2) due to lower input cost. As a result, Equilibrium Price (P*) FALLS and Equilibrium Quantity (Q*) RISES." : "Write your computed numbers, formula steps, and classification (English or Arabic)..."}">${escapeHtml(savedDraft)}</textarea>
-          <div class="ai-btn-row">
-            <button class="btn-primary ai-submit-btn" type="button">✨ Grade with AI (/10)</button>
-            <span class="ai-status-txt"></span>
-          </div>
-          <div class="ai-res-slot">${renderAiResultHtml(savedGrade)}</div>
-        </div>`;
-
-      const toggleBtn = panel.querySelector(".ai-toggle-btn");
-      const bodyEl = panel.querySelector(".ai-grader-body");
-      const inputEl = panel.querySelector(".ai-input");
-      const submitBtn = panel.querySelector(".ai-submit-btn");
-      const statusEl = panel.querySelector(".ai-status-txt");
-      const resSlot = panel.querySelector(".ai-res-slot");
-
-      toggleBtn.addEventListener("click", () => {
-        bodyEl.classList.toggle("hidden");
-        if (!bodyEl.classList.contains("hidden")) inputEl.focus();
-      });
-      inputEl.addEventListener("input", () => {
-        state.aiDrafts[cid] = inputEl.value;
-        saveState();
-      });
-      submitBtn.addEventListener("click", async () => {
-        const ans = inputEl.value.trim();
-        if (ans.length < 3) {
-          statusEl.textContent = "Write your answer first.";
-          statusEl.style.color = "var(--coral)";
-          return;
-        }
-        submitBtn.disabled = true;
-        submitBtn.textContent = "⏳ Grading with AI...";
-        statusEl.textContent = "";
-        try {
-          const result = await requestAIGrade({
-            title: titleText.slice(0, 260),
-            question: titleText.slice(0, 1200),
-            modelAnswer: fullCardText.slice(0, 2800),
-            studentAnswer: ans,
-            maxScore: 10,
-          });
-          state.aiGrades[cid] = result;
-          state.aiDrafts[cid] = ans;
-          saveState();
-          resSlot.innerHTML = renderAiResultHtml(result);
-          updateProbSummary();
-          if (result.score >= 8) {
-            burstConfettiAtRect(submitBtn.getBoundingClientRect(), { count: 36, spread: 105, speedMin: 4.2, speedMax: 9.8, lift: 1.5 });
-          }
-          // Reveal blurred solution for this card cleanly after grading
-          cardEl.querySelectorAll(".prob-ans, .sg-comment").forEach((el) => {
-            el.style.filter = "none";
-            el.style.opacity = "1";
-          });
-        } catch (err) {
-          statusEl.textContent = err.message || "Could not grade right now.";
-          statusEl.style.color = "var(--coral)";
-        } finally {
-          submitBtn.disabled = false;
-          submitBtn.textContent = "✨ Grade with AI (/10)";
-        }
-      });
-
-      cardEl.appendChild(panel);
-    });
-
-    updateProbSummary();
   }
 
   // ==================== VIEW 7: FULL 60-MIN MOCK FINAL EXAM ====================
@@ -2162,6 +2233,8 @@
           <div class="c-box">
             <div class="c-en"><strong>Section C (8 Marks — Short-Run Cost Table):</strong> Given Q=0 (TVC=0, TC=60); Q=1 (TVC=30); Q=2 (TC=110); Q=3 (AVC=30); Q=4 (MC=50). Compute TFC, TVC, TC, AFC, AVC, ATC, and MC for all rows!</div>
             <div class="c-ar">أكمل جدول التكاليف القصيرة بالكامل ثم اضغط تصحيح بالذكاء الاصطناعي.</div>
+            <button class="peek-btn hint-toggle-btn mock-hint-btn" type="button">💡 Show Hint</button>
+            <div class="hint-drawer hidden"><div class="hint-en"><strong>Hint:</strong> At Q=0, TC = TFC (constant in all rows) · TVC = AVC × Q · TC = TFC + TVC.</div><div class="ar-line">عند Q=0 تكون TC=TFC (ثابتة في كل الصفوف) · TVC = AVC × Q · TC = TFC + TVC.</div></div>
             <textarea class="ai-input" data-mock-w="mock_secC" rows="3" placeholder="Example: TFC=60 all rows. Q1: TC=90, MC=30...">${escapeHtml(state.aiDrafts.mock_secC || "")}</textarea>
             <div class="ai-btn-row"><button class="btn-primary mock-ai-btn" data-sec="mock_secC" type="button">✨ Grade Section C with AI (/8)</button><span class="ai-status-txt" id="st_mock_secC"></span></div>
             <div id="res_mock_secC">${renderAiResultHtml(state.aiGrades.mock_secC)}</div>
@@ -2169,6 +2242,8 @@
           <div class="c-box">
             <div class="c-en"><strong>Section D (8 Marks — Elasticity):</strong> (D1) Headphones P drops $40 → $30, Qd rises 100 → 140. Find Midpoint PED, classify, and state TR effect. (D2) Income +20% ⇒ Organic juice +30%, Instant noodles −10%. Find both IEDs &amp; classify.</div>
             <div class="c-ar">احسب مرونة الطلب السعرية بقانون المنتصف ومرونة الدخل مع التصنيف ثم اضغط تصحيح.</div>
+            <button class="peek-btn hint-toggle-btn mock-hint-btn" type="button">💡 Show Hint</button>
+            <div class="hint-drawer hidden"><div class="hint-en"><strong>Hint:</strong> D1: Midpoint (ΔQ/ΔP)×((P₁+P₂)/(Q₁+Q₂)) · D2: IED = %ΔQd ÷ %ΔI (>1 Luxury, &lt;0 Inferior).</div><div class="ar-line">D1 بقانون المنتصف · D2 بقسمة %ΔQd على %ΔI (>1 كمالية، سالبة رديئة).</div></div>
             <textarea class="ai-input" data-mock-w="mock_secD" rows="3" placeholder="Write your PED, TR effect, and both IED values + classifications...">${escapeHtml(state.aiDrafts.mock_secD || "")}</textarea>
             <div class="ai-btn-row"><button class="btn-primary mock-ai-btn" data-sec="mock_secD" type="button">✨ Grade Section D with AI (/8)</button><span class="ai-status-txt" id="st_mock_secD"></span></div>
             <div id="res_mock_secD">${renderAiResultHtml(state.aiGrades.mock_secD)}</div>
@@ -2176,17 +2251,20 @@
           <div class="c-box">
             <div class="c-en"><strong>Section E (8 Marks — Show Graphically + Full Comment):</strong> (E1) Lower battery manufacturing costs in Electric Cars market. (E2) Study shows almonds boost memory WHILE drought destroys almond farms.</div>
             <div class="c-ar">اكتب اتجاه انتقال المنحنيات والتعليق الكامل على أثر سعر وكمية التوازن.</div>
+            <button class="peek-btn hint-toggle-btn mock-hint-btn" type="button">💡 Show Hint</button>
+            <div class="hint-drawer hidden"><div class="hint-en"><strong>Hint:</strong> Input costs shift Supply · Double opposite shifts (D right + S left) ⇒ P* sure, Q* uncertain.</div><div class="ar-line">تكلفة المدخلات تنقل العرض · والانتقال المتعاكس يحدد السعر ويجعل الكمية غير مؤكدة.</div></div>
             <textarea class="ai-input" data-mock-w="mock_secE" rows="3" placeholder="E1: Supply shifts... P*..., Q*... | E2: Demand shifts... & Supply shifts...">${escapeHtml(state.aiDrafts.mock_secE || "")}</textarea>
             <div class="ai-btn-row"><button class="btn-primary mock-ai-btn" data-sec="mock_secE" type="button">✨ Grade Section E with AI (/8)</button><span class="ai-status-txt" id="st_mock_secE"></span></div>
             <div id="res_mock_secE">${renderAiResultHtml(state.aiGrades.mock_secE)}</div>
           </div>
         </div>
-        <button class="btn-secondary" id="toggleWrittenKeyBtn" style="margin-top:12px;">Show Written Model Answers (C, D, E)</button>
-        <div class="sc-ans hidden" id="writtenKeyBox">
-          <div><strong>Sec C (Cost Table):</strong> TFC = 60 all rows | Q1: TVC=30, TC=90, AFC=60, AVC=30, ATC=90, MC=30 | Q2: TVC=50, TC=110, AFC=30, AVC=25, ATC=55, MC=20 | Q3: TVC=90, TC=150, AFC=20, AVC=30, ATC=50, MC=40 | Q4: TVC=140, TC=200, AFC=15, AVC=35, ATC=50, MC=50.</div>
-          <div style="margin-top:6px;"><strong>Sec D:</strong> D1: PED = (40/−10)×(70/240) = −1.17 (Elastic, |PED| &gt; 1 ⇒ TR rises $4,000 → $4,200) | D2: Juice IED = +30%/+20% = +1.5 (Normal Luxury); Noodles IED = −10%/+20% = −0.5 (Inferior).</div>
-          <div style="margin-top:6px;"><strong>Sec E:</strong> E1: Lower input cost shifts S RIGHT (S₁ → S₂) ⇒ P* FALLS, Q* RISES | E2: D shifts RIGHT &amp; S shifts LEFT ⇒ P* DEFINITELY RISES, Q* is UNCERTAIN!</div>
-        </div>
+        ${(state.mockGraded || writtenGradedCount > 0) ? `
+          <button class="btn-secondary" id="toggleWrittenKeyBtn" style="margin-top:12px;">Show Written Model Answers (C, D, E)</button>
+          <div class="sc-ans hidden" id="writtenKeyBox">
+            <div><strong>Sec C (Cost Table):</strong> TFC = 60 all rows | Q1: TVC=30, TC=90, AFC=60, AVC=30, ATC=90, MC=30 | Q2: TVC=50, TC=110, AFC=30, AVC=25, ATC=55, MC=20 | Q3: TVC=90, TC=150, AFC=20, AVC=30, ATC=50, MC=40 | Q4: TVC=140, TC=200, AFC=15, AVC=35, ATC=50, MC=50.</div>
+            <div style="margin-top:6px;"><strong>Sec D:</strong> D1: PED = (40/−10)×(70/240) = −1.17 (Elastic, |PED| &gt; 1 ⇒ TR rises $4,000 → $4,200) | D2: Juice IED = +30%/+20% = +1.5 (Normal Luxury); Noodles IED = −10%/+20% = −0.5 (Inferior).</div>
+            <div style="margin-top:6px;"><strong>Sec E:</strong> E1: Lower input cost shifts S RIGHT (S₁ → S₂) ⇒ P* FALLS, Q* RISES | E2: D shifts RIGHT &amp; S shifts LEFT ⇒ P* DEFINITELY RISES, Q* is UNCERTAIN!</div>
+          </div>` : `<div style="margin-top:10px;font-size:12px;color:var(--muted);">🔒 Model answers unlock automatically after you grade your written section or objective exam.</div>`}
       </div>
 
       ${(state.mockGraded || writtenGradedCount > 0) ? `
@@ -2220,7 +2298,7 @@
         </div>` : ""}
 
       <div class="bottom-nav-bar">
-        <button class="btn-secondary" id="mockPrevBtn">← Previous: Problems &amp; 9 Graphs</button>
+        <button class="btn-secondary" id="mockPrevBtn">← Previous: Quiz &amp; Problems (113)</button>
         <div class="bottom-nav-actions">
           <button class="btn-secondary btn-done ${state.completed.mock ? "is-done" : ""}" id="mockDoneBtn">${state.completed.mock ? "✓ Completed" : "Mark Complete"}</button>
           <button class="btn-primary" id="mockHomeBtn">◈ Back to Overview &amp; Plan</button>
@@ -2348,7 +2426,14 @@
         const stEl = document.getElementById(`st_${sec}`);
         const ans = (ta ? ta.value : "").trim();
         if (ans.length < 3) {
-          if (stEl) { stEl.textContent = "Write your answer first."; stEl.style.color = "var(--coral)"; }
+          if (stEl) { stEl.textContent = "Write your answer in English first."; stEl.style.color = "var(--coral)"; }
+          return;
+        }
+        if (/[\u0600-\u06FF]/.test(ans)) {
+          if (stEl) {
+            stEl.innerHTML = 'Please write your answer in <strong>English only</strong> (the exam is in English). <span class="ar-only" dir="rtl">— اكتب إجابتك بالإنجليزي فقط لأن الامتحان بالإنجليزي.</span>';
+            stEl.style.color = "var(--amber)";
+          }
           return;
         }
         btn.disabled = true;
@@ -2372,12 +2457,23 @@
         }
       });
     });
-    document.getElementById("toggleWrittenKeyBtn").addEventListener("click", (e) => {
-      const box = document.getElementById("writtenKeyBox");
-      const hidden = box.classList.toggle("hidden");
-      e.target.textContent = hidden ? "Show Written Model Answers (C, D, E)" : "Hide Written Model Answers";
+    const wKeyBtn = document.getElementById("toggleWrittenKeyBtn");
+    if (wKeyBtn) {
+      wKeyBtn.addEventListener("click", (e) => {
+        const box = document.getElementById("writtenKeyBox");
+        const hidden = box.classList.toggle("hidden");
+        e.target.textContent = hidden ? "Show Written Model Answers (C, D, E)" : "Hide Written Model Answers";
+      });
+    }
+    document.querySelectorAll(".mock-hint-btn").forEach((hb) => {
+      hb.addEventListener("click", () => {
+        const box = hb.nextElementSibling;
+        if (!box) return;
+        const isHidden = box.classList.toggle("hidden");
+        hb.textContent = isHidden ? "💡 Show Hint" : "💡 Hide Hint";
+      });
     });
-    document.getElementById("mockPrevBtn").addEventListener("click", () => setView("problems"));
+    document.getElementById("mockPrevBtn").addEventListener("click", () => setView("quiz"));
     document.getElementById("mockDoneBtn").addEventListener("click", (e) => {
       const nextDone = !state.completed.mock;
       state.completed.mock = nextDone;
@@ -2396,12 +2492,16 @@
   }
 
   function render() {
+    if (state.view === "problems") {
+      state.view = "quiz";
+      state.quizTab = "problems";
+      document.querySelectorAll("[data-view]").forEach((btn) => btn.classList.toggle("active", btn.dataset.view === "quiz"));
+    }
     if (state.view === "overview") renderOverview();
     else if (state.view === "chapters") renderChapters();
     else if (state.view === "mindmaps") renderMindMaps();
     else if (state.view === "cheatsheet") renderCheatSheet();
     else if (state.view === "quiz") renderQuiz();
-    else if (state.view === "problems") renderProblems();
     else if (state.view === "mock") renderMockExam();
     triggerViewAnim();
   }

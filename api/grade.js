@@ -187,14 +187,20 @@ export async function POST(request) {
 
     if (studentAnswer.length < 2) {
       return Response.json(
-        { error: "Please write your answer first before grading." },
+        { error: "Please write your answer in English first before grading." },
+        { status: 400, headers }
+      );
+    }
+    if (/[\u0600-\u06FF]/.test(studentAnswer)) {
+      return Response.json(
+        { error: "Please write your answer in English only (the FIN101 final exam is in English)." },
         { status: 400, headers }
       );
     }
 
-    const systemPrompt = `You are a strict, fair, encouraging FIN101 Fundamentals of Microeconomics Teaching Assistant grading a student's written answer against the official course solution (Dr. Maha Asfour & Dr. Rania Anis).
+    const systemPrompt = `You are a strict, fair, encouraging FIN101 Fundamentals of Microeconomics Teaching Assistant grading a student's English written answer against the official course solution (Dr. Maha Asfour & Dr. Rania Anis).
 Grading rules:
-- Accept minor rounding differences (e.g., ±0.05) and valid paraphrasing in English or Arabic.
+- Student answers must be written in English (exam language). Accept minor rounding differences (e.g., ±0.05) and valid English paraphrasing.
 - For "Show Graphically" questions, grade 50% on naming the right curve/control & shift direction, and 50% on stating the exact effect on equilibrium Price (P*) and Quantity (Q*) (including "uncertain" when simultaneous shifts conflict).
 - For Table/Elasticity questions, verify the key numbers, sign, and classification.
 - Be concise and helpful.
