@@ -2498,10 +2498,38 @@ body.sidebar-collapsed .quiz-bottom-bar {
   line-height: 1.72;
   white-space: normal;
 }
+.ai-gpt-turn.rtl {
+  direction: rtl;
+  text-align: right;
+}
+.ai-gpt-turn.rtl .ai-gpt-turn-head {
+  flex-direction: row;
+  justify-content: flex-start;
+}
 .ai-msg.assistant.rtl {
-  padding: 2px 6px 2px 2px;
+  direction: rtl;
+  text-align: right;
+  padding: 2px 4px 2px 2px;
+}
+.ai-msg.assistant.rtl .ai-chat-p,
+.ai-msg.assistant.rtl .ai-chat-h,
+.ai-msg.assistant.rtl .ai-chat-ul li,
+.ai-msg.assistant.rtl .ai-chat-ol li {
+  direction: rtl;
+  text-align: right;
+  unicode-bidi: plaintext;
+}
+.ai-msg.assistant.rtl .ai-chat-ul,
+.ai-msg.assistant.rtl .ai-chat-ol {
+  padding-inline-start: 20px;
+  padding-inline-end: 0;
 }
 .ai-msg.rtl {
+  direction: rtl;
+  text-align: right;
+  unicode-bidi: plaintext;
+}
+.ai-drawer-input[dir="rtl"] {
   direction: rtl;
   text-align: right;
 }

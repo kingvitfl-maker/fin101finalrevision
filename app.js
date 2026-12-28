@@ -2883,7 +2883,7 @@
       <div class="ai-drawer-msgs" id="aiDrawerMsgs"></div>
       <form class="ai-drawer-form" id="aiChatForm">
         <div class="ai-composer">
-          <textarea id="aiChatInput" class="ai-drawer-input" rows="1" placeholder="Ask ChatGPT"></textarea>
+          <textarea id="aiChatInput" class="ai-drawer-input" rows="1" dir="auto" placeholder="Ask ChatGPT"></textarea>
           <button id="aiChatSendBtn" class="ai-drawer-send" type="submit" aria-label="Send message">
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="19" x2="12" y2="5"/><polyline points="5 12 12 5 19 12"/></svg>
           </button>
@@ -3007,6 +3007,8 @@
       setTimeout(syncMobileDrawerViewport, 120);
     });
     inputEl.addEventListener("input", () => {
+      const hasAr = /[\u0600-\u06FF]/.test(inputEl.value);
+      inputEl.dir = hasAr ? "rtl" : "ltr";
       inputEl.style.height = "auto";
       inputEl.style.height = Math.min(window.innerWidth <= 640 ? 92 : 110, Math.max(22, inputEl.scrollHeight)) + "px";
     });
@@ -3220,13 +3222,13 @@
       msgsEl.innerHTML = entry.messages.map((m, idx) => {
         const isAr = /[\u0600-\u06FF]/.test(m.content || "");
         if (m.role === "user") {
-          return `<div class="ai-msg user ${isAr ? "rtl" : ""}">${escapeHtml(m.content || "")}</div>`;
+          return `<div class="ai-msg user ${isAr ? "rtl" : ""}" dir="${isAr ? "rtl" : "ltr"}">${escapeHtml(m.content || "")}</div>`;
         }
         const bodyHtml = formatChatMessageHtml(m.content);
         return `
-          <div class="ai-gpt-turn">
+          <div class="ai-gpt-turn ${isAr ? "rtl" : ""}" dir="${isAr ? "rtl" : "ltr"}">
             <div class="ai-gpt-turn-head"><span class="ai-gpt-mini">${CHATGPT_SVG}</span><span>ChatGPT</span></div>
-            <div class="ai-msg assistant ${isAr ? "rtl" : ""}">${bodyHtml}</div>
+            <div class="ai-msg assistant ${isAr ? "rtl" : ""}" dir="${isAr ? "rtl" : "ltr"}">${bodyHtml}</div>
             <div class="ai-msg-actions ${isAr ? "rtl" : ""}">
               <button class="ai-copy-btn" type="button" data-copy-idx="${idx}" title="Copy message">
                 <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
@@ -3285,6 +3287,7 @@
     const inputEl = document.getElementById("aiChatInput");
     if (inputEl) {
       inputEl.value = "";
+      inputEl.dir = "auto";
       inputEl.style.height = "auto";
     }
 
