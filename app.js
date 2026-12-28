@@ -2913,7 +2913,9 @@
         drawer.classList.toggle("kb-open", kbOpen);
         if (kbOpen) {
           const msgsEl = document.getElementById("aiDrawerMsgs");
-          if (msgsEl) msgsEl.scrollTop = msgsEl.scrollHeight;
+          if (msgsEl && (msgsEl.scrollHeight - msgsEl.scrollTop - msgsEl.clientHeight) < 80) {
+            msgsEl.scrollTop = msgsEl.scrollHeight;
+          }
         }
       } else {
         const kbOpen = document.activeElement === document.getElementById("aiChatInput");
@@ -3022,6 +3024,14 @@
       e.preventDefault();
       sendAiChatQuestion(inputEl.value);
     });
+
+    const msgsElInit = document.getElementById("aiDrawerMsgs");
+    if (msgsElInit) {
+      msgsElInit.addEventListener("scroll", () => {
+        const key = msgsElInit.dataset.activeKey;
+        if (key) _chatScrollMap[key] = msgsElInit.scrollTop;
+      }, { passive: true });
+    }
   }
 
   function formatInlineMd(raw) {
@@ -3102,7 +3112,10 @@
     return out.join("") || escapeHtml(text || "");
   }
 
-  function syncAiTutorUI() {
+  const _chatScrollMap = {};
+  let _lastRenderedChatSig = "";
+
+  function syncAiTutorUI(forceScrollBottom = false) {
     ensureAiTutorDom();
     const pageCtx = getCurrentTutorContext();
     const activeKey = aiSelectedSectionKey || pageCtx.sectionKey;
@@ -3194,7 +3207,22 @@
 
     const msgsEl = document.getElementById("aiDrawerMsgs");
     if (!msgsEl) return;
+
+    const lastMsg = entry.messages[entry.messages.length - 1];
+    const chatSig = `${activeKey}|${activeTitle}|${entry.messages.length}|${lastMsg ? `${lastMsg.role}:${String(lastMsg.content || "").length}` : ""}|${aiChatSending ? 1 : 0}`;
+    if (chatSig === _lastRenderedChatSig && !forceScrollBottom) {
+      return;
+    }
+
+    const prevKey = msgsEl.dataset.activeKey;
+    if (prevKey) _chatScrollMap[prevKey] = msgsEl.scrollTop;
+    const wasNearBottom = (msgsEl.scrollHeight - msgsEl.scrollTop - msgsEl.clientHeight) < 80;
+    const savedScroll = _chatScrollMap[activeKey];
+    msgsEl.dataset.activeKey = activeKey;
+    _lastRenderedChatSig = chatSig;
+
     if (!entry.messages.length) {
+      delete _chatScrollMap[activeKey];
       msgsEl.innerHTML = `
         <div class="ai-welcome">
           <div class="ai-welcome-logo">${CHATGPT_SVG}</div>
@@ -3269,7 +3297,12 @@
             <div class="ai-msg assistant ai-typing"><span></span><span></span><span></span></div>
           </div>`;
       }
-      msgsEl.scrollTop = msgsEl.scrollHeight;
+      if (forceScrollBottom || (savedScroll === undefined && wasNearBottom)) {
+        msgsEl.scrollTop = msgsEl.scrollHeight;
+        _chatScrollMap[activeKey] = msgsEl.scrollTop;
+      } else if (typeof savedScroll === "number") {
+        msgsEl.scrollTop = savedScroll;
+      }
     }
   }
 
@@ -3301,7 +3334,7 @@
 
     aiHistoryOpen = false;
     aiChatSending = true;
-    syncAiTutorUI();
+    syncAiTutorUI(true);
 
     try {
       const res = await fetch("/api/chat", {
@@ -3349,7 +3382,7 @@
       saveAiChatStore(fresh.store);
     } finally {
       aiChatSending = false;
-      syncAiTutorUI();
+      syncAiTutorUI(true);
     }
   }
 
