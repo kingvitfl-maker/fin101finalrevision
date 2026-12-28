@@ -95,10 +95,17 @@ function checkBurstLimit(netKey) {
   return e.count > BURST_LIMIT;
 }
 
+function baseQuotaKey(sectionKey) {
+  return String(sectionKey || "general").split("__")[0] || "general";
+}
+
 function normalizeSectionEntry(netState, sectionKey) {
   const now = Date.now();
   if (!netState.sections || typeof netState.sections !== "object") {
     netState.sections = {};
+  }
+  if (!netState.deletedKeys || typeof netState.deletedKeys !== "object") {
+    netState.deletedKeys = {};
   }
   let entry = netState.sections[sectionKey];
   if (!entry || (entry.resetAt && now > entry.resetAt)) {
@@ -107,6 +114,7 @@ function normalizeSectionEntry(netState, sectionKey) {
       resetAt: now + CHAPTER_WINDOW_MS,
       title: "",
       updatedAt: now,
+      clearedAt: 0,
       messages: [],
     };
     netState.sections[sectionKey] = entry;
@@ -173,6 +181,7 @@ export async function GET(request) {
         resetAt: v.resetAt || now + CHAPTER_WINDOW_MS,
         title: v.title || "",
         updatedAt: v.updatedAt || now,
+        clearedAt: Number(v.clearedAt) || 0,
         messages: Array.isArray(v.messages) ? v.messages.slice(-MAX_MSGS_PER_SECTION) : [],
       };
     }
@@ -185,7 +194,7 @@ export async function GET(request) {
         ]
       : undefined;
     return Response.json(
-      { ok: true, limit: CHAPTER_LIMIT, isAdmin: adminVip, unlimited: adminVip, models: adminModels, sections },
+      { ok: true, limit: CHAPTER_LIMIT, isAdmin: adminVip, unlimited: adminVip, models: adminModels, deletedKeys: netState.deletedKeys || {}, sections },
       { status: 200, headers }
     );
   } catch {
@@ -213,17 +222,22 @@ export async function POST(request) {
       return Response.json({ error: "Invalid request." }, { status: 400, headers });
     }
 
-    const sectionKey = String(body.sectionKey || "general").replace(/[^a-zA-Z0-9_-]/g, "").slice(0, 32) || "general";
+    const sectionKey = String(body.sectionKey || "general").replace(/[^a-zA-Z0-9_-]/g, "").slice(0, 48) || "general";
 
     if (body.action === "sync" && body.sections && typeof body.sections === "object") {
       const netState = await readNetworkChatState(netKey);
+      if (!netState.deletedKeys || typeof netState.deletedKeys !== "object") netState.deletedKeys = {};
       const now = Date.now();
       let changed = false;
       for (const [rawKey, rawVal] of Object.entries(body.sections)) {
-        const sKey = String(rawKey || "").replace(/[^a-zA-Z0-9_-]/g, "").slice(0, 32);
+        const sKey = String(rawKey || "").replace(/[^a-zA-Z0-9_-]/g, "").slice(0, 48);
         if (!sKey || !rawVal || typeof rawVal !== "object") continue;
         if (rawVal.resetAt && now > Number(rawVal.resetAt)) continue;
+        const delAt = Number(netState.deletedKeys[sKey]) || 0;
+        const inUpdatedAt = Number(rawVal.updatedAt) || 0;
+        if (delAt && inUpdatedAt <= delAt) continue;
         const entry = normalizeSectionEntry(netState, sKey);
+        const tombstone = Math.max(delAt, Number(entry.clearedAt) || 0);
         const inUsed = Math.max(0, Math.min(CHAPTER_LIMIT, Math.round(Number(rawVal.used) || 0)));
         if (inUsed > (entry.used || 0)) {
           entry.used = inUsed;
@@ -243,9 +257,9 @@ export async function POST(request) {
               }))
               .slice(-MAX_MSGS_PER_SECTION)
           : [];
-        if (inMsgs.length > entry.messages.length) {
+        if (inMsgs.length > entry.messages.length && inUpdatedAt > tombstone) {
           entry.messages = inMsgs;
-          entry.updatedAt = Math.max(entry.updatedAt || 0, Number(rawVal.updatedAt) || now);
+          entry.updatedAt = Math.max(entry.updatedAt || 0, inUpdatedAt || now);
           changed = true;
         }
       }
@@ -279,17 +293,41 @@ export async function POST(request) {
           messages: Array.isArray(v.messages) ? v.messages.slice(-MAX_MSGS_PER_SECTION) : [],
         };
       }
-      return Response.json({ ok: true, limit: CHAPTER_LIMIT, isAdmin: adminVip, unlimited: adminVip, sections }, { status: 200, headers });
+      return Response.json({ ok: true, limit: CHAPTER_LIMIT, isAdmin: adminVip, unlimited: adminVip, deletedKeys: netState.deletedKeys || {}, sections }, { status: 200, headers });
     }
 
     if (body.action === "clear") {
       const netState = await readNetworkChatState(netKey);
-      const entry = normalizeSectionEntry(netState, sectionKey);
-      entry.messages = [];
-      entry.updatedAt = Date.now();
+      const now = Date.now();
+      if (!netState.deletedKeys || typeof netState.deletedKeys !== "object") netState.deletedKeys = {};
+      netState.deletedKeys[sectionKey] = now;
+      // Prune tombstones older than 7 days
+      for (const [dk, ts] of Object.entries(netState.deletedKeys)) {
+        if (now - Number(ts || 0) > 7 * CHAPTER_WINDOW_MS) delete netState.deletedKeys[dk];
+      }
+      const qKey = baseQuotaKey(sectionKey);
+      if (sectionKey.includes("__")) {
+        if (netState.sections && netState.sections[sectionKey]) {
+          delete netState.sections[sectionKey];
+        }
+      } else {
+        const entry = normalizeSectionEntry(netState, sectionKey);
+        entry.messages = [];
+        entry.clearedAt = now;
+        entry.updatedAt = now;
+      }
       await writeNetworkChatState(netKey, netState);
+      const qEntry = netState.sections?.[qKey];
       return Response.json(
-        { ok: true, remaining: adminVip ? 999 : Math.max(0, CHAPTER_LIMIT - (entry.used || 0)), limit: CHAPTER_LIMIT, isAdmin: adminVip, unlimited: adminVip },
+        {
+          ok: true,
+          deletedKey: sectionKey,
+          deletedAt: now,
+          remaining: adminVip ? 999 : Math.max(0, CHAPTER_LIMIT - (Number(qEntry?.used) || 0)),
+          limit: CHAPTER_LIMIT,
+          isAdmin: adminVip,
+          unlimited: adminVip,
+        },
         { status: 200, headers }
       );
     }
@@ -314,8 +352,10 @@ export async function POST(request) {
     }
 
     const netState = await readNetworkChatState(netKey);
-    const entry = normalizeSectionEntry(netState, sectionKey);
-    if (!adminVip && (entry.used || 0) >= CHAPTER_LIMIT) {
+    const qKey = baseQuotaKey(sectionKey);
+    const quotaEntry = normalizeSectionEntry(netState, qKey);
+    const entry = sectionKey === qKey ? quotaEntry : normalizeSectionEntry(netState, sectionKey);
+    if (!adminVip && (quotaEntry.used || 0) >= CHAPTER_LIMIT) {
       return Response.json(
         {
           error: `Your network reached the ${CHAPTER_LIMIT}-question limit for this chapter to keep the free AI fast for everyone. Switch to another chapter or try again later.`,
@@ -367,7 +407,10 @@ TUTORING RULES:
       try {
         const reply = await callProvider({ ...p, messages });
         if (!adminVip) {
-          entry.used = (Number(entry.used) || 0) + 1;
+          quotaEntry.used = (Number(quotaEntry.used) || 0) + 1;
+        }
+        if (netState.deletedKeys && netState.deletedKeys[sectionKey]) {
+          delete netState.deletedKeys[sectionKey];
         }
         entry.title = pageTitle;
         entry.updatedAt = Date.now();
@@ -385,7 +428,7 @@ TUTORING RULES:
           const nowIso = new Date().toISOString();
           const vis = st.visitors[ip] || { ip, visits: 1, firstSeen: nowIso, lastSeen: nowIso, tabOpen: true };
           const prevChat = vis.chat && typeof vis.chat === "object" ? vis.chat : { messages: 0, conversations: 0, chapters: [] };
-          const mergedCh = [...new Set([...(Array.isArray(prevChat.chapters) ? prevChat.chapters : []), sectionKey])];
+          const mergedCh = [...new Set([...(Array.isArray(prevChat.chapters) ? prevChat.chapters : []), qKey])];
           vis.chat = {
             messages: (Number(prevChat.messages) || 0) + 1,
             conversations: mergedCh.length,
@@ -400,7 +443,7 @@ TUTORING RULES:
           await writeAnalyticsState(st);
         } catch {}
 
-        const remaining = adminVip ? 999 : Math.max(0, CHAPTER_LIMIT - entry.used);
+        const remaining = adminVip ? 999 : Math.max(0, CHAPTER_LIMIT - (Number(quotaEntry.used) || 0));
         return Response.json(
           {
             reply,

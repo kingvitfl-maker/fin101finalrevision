@@ -2873,6 +2873,27 @@
     return { sectionKey, pageTitle, pageContext: rawText };
   }
 
+  function baseSectionKey(sectionKey) {
+    return String(sectionKey || "general").split("__")[0] || "general";
+  }
+
+  function loadDeletedChatMap() {
+    try {
+      const raw = JSON.parse(localStorage.getItem("fin101_chat_deleted_v1") || "{}");
+      return raw && typeof raw === "object" ? raw : {};
+    } catch {
+      return {};
+    }
+  }
+
+  function saveDeletedChatMap(map) {
+    try {
+      localStorage.setItem("fin101_chat_deleted_v1", JSON.stringify(map || {}));
+    } catch {}
+  }
+
+  const _deletingChatKeys = new Set();
+
   function getSectionChatData(sectionKey) {
     const store = loadAiChatStore();
     const now = Date.now();
@@ -2882,7 +2903,10 @@
       store[sectionKey] = entry;
       saveAiChatStore(store);
     }
-    return { store, entry, remaining: Math.max(0, AI_CHAT_LIMIT - (entry.used || 0)) };
+    const qKey = baseSectionKey(sectionKey);
+    const qEntry = store[qKey] || entry;
+    const usedCount = (qEntry.resetAt && now > qEntry.resetAt) ? 0 : (Number(qEntry.used) || 0);
+    return { store, entry, remaining: Math.max(0, AI_CHAT_LIMIT - usedCount) };
   }
 
   const CHATGPT_SVG = `<svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M22.282 9.821a5.985 5.985 0 0 0-.516-4.91 6.046 6.046 0 0 0-6.51-2.9A6.065 6.065 0 0 0 4.981 4.18a5.985 5.985 0 0 0-3.998 2.9 6.046 6.046 0 0 0 .743 7.097 5.98 5.98 0 0 0 .51 4.911 6.051 6.051 0 0 0 6.515 2.9A5.985 5.985 0 0 0 13.26 24a6.056 6.056 0 0 0 5.772-4.206 5.99 5.99 0 0 0 3.997-2.9 6.056 6.056 0 0 0-.747-7.073zM13.26 22.43a4.476 4.476 0 0 1-2.876-1.04l.141-.081 4.779-2.758a.795.795 0 0 0 .392-.681v-6.737l2.02 1.168a.071.071 0 0 1 .038.052v5.583a4.504 4.504 0 0 1-4.494 4.494zM3.6 18.304a4.47 4.47 0 0 1-.535-3.014l.142.085 4.783 2.759a.771.771 0 0 0 .78 0l5.843-3.369v2.332a.08.08 0 0 1-.033.062L9.74 19.95a4.5 4.5 0 0 1-6.14-1.646zM2.34 7.896a4.485 4.485 0 0 1 2.366-1.973V11.6a.766.766 0 0 0 .388.676l5.815 3.355-2.02 1.168a.076.076 0 0 1-.071 0l-4.83-2.786A4.504 4.504 0 0 1 2.34 7.872zm16.597 3.855l-5.833-3.387L15.119 7.2a.076.076 0 0 1 .071 0l4.83 2.791a4.494 4.494 0 0 1-.676 8.105v-5.678a.79.79 0 0 0-.407-.667zm2.01-3.023l-.141-.085-4.774-2.782a.776.776 0 0 0-.785 0L9.409 9.23V6.897a.066.066 0 0 1 .028-.061l4.83-2.787a4.5 4.5 0 0 1 6.68 4.66zm-12.64 4.135l-2.02-1.164a.08.08 0 0 1-.038-.057V6.075a4.5 4.5 0 0 1 7.375-3.453l-.142.08L8.704 5.46a.795.795 0 0 0-.393.681zm1.097-2.365l2.602-1.5 2.607 1.5v2.999l-2.597 1.5-2.607-1.5z"/></svg>`;
@@ -2915,6 +2939,9 @@
           <div class="ai-drawer-title">
             <button class="ai-drawer-icon-btn" id="aiHistoryBtn" type="button" title="Recents (Past chats)" aria-label="Recents">
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="3"/><line x1="9" y1="3" x2="9" y2="21"/></svg>
+            </button>
+            <button class="ai-drawer-icon-btn" id="aiNewChatBtn" type="button" title="New chat" aria-label="New chat">
+              <svg width="15.5" height="15.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg>
             </button>
             <div class="ai-title-stack">
               <div class="ai-title-row"><span class="ai-head-logo">${CHATGPT_SVG}</span><span>ChatGPT</span></div>
@@ -3036,24 +3063,69 @@
       }
     });
 
+    function startNewChat() {
+      const ctx = getCurrentTutorContext();
+      const activeKey = aiSelectedSectionKey || ctx.sectionKey;
+      const { entry } = getSectionChatData(activeKey);
+      // If current chat is already empty, just close Recents and focus input
+      if (!entry.messages.length) {
+        aiHistoryOpen = false;
+        syncAiTutorUI();
+        document.getElementById("aiChatInput")?.focus();
+        return;
+      }
+      const newKey = `${ctx.sectionKey}__${Date.now().toString(36)}`;
+      aiSelectedSectionKey = newKey;
+      aiHistoryOpen = false;
+      _lastRenderedChatSig = "";
+      syncAiTutorUI();
+      document.getElementById("aiChatInput")?.focus();
+    }
+    window._fin101StartNewChat = startNewChat;
+
+    document.getElementById("aiNewChatBtn").addEventListener("click", () => startNewChat());
+
     document.getElementById("aiHistoryBtn").addEventListener("click", () => {
       aiHistoryOpen = !aiHistoryOpen;
       syncAiTutorUI();
     });
 
-    function deleteChatSection(targetKey) {
-      const { store, entry } = getSectionChatData(targetKey);
-      entry.messages = [];
-      store[targetKey] = entry;
+    async function deleteChatSection(targetKey) {
+      if (!targetKey) return;
+      _deletingChatKeys.add(targetKey);
+      const now = Date.now();
+      const delMap = loadDeletedChatMap();
+      delMap[targetKey] = now;
+      saveDeletedChatMap(delMap);
+
+      const store = loadAiChatStore();
+      if (targetKey.includes("__")) {
+        delete store[targetKey];
+      } else if (store[targetKey]) {
+        store[targetKey].messages = [];
+        store[targetKey].clearedAt = now;
+        store[targetKey].updatedAt = now;
+      }
       saveAiChatStore(store);
+
+      if (aiSelectedSectionKey === targetKey) {
+        aiSelectedSectionKey = null;
+      }
       delete _chatScrollMap[targetKey];
       _lastRenderedChatSig = "";
       syncAiTutorUI();
-      fetch("/api/chat", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ action: "clear", sectionKey: targetKey }),
-      }).catch(() => {});
+
+      try {
+        await fetch("/api/chat", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ action: "clear", sectionKey: targetKey }),
+        });
+      } catch {
+        // Keep local deletion tombstone even if offline
+      } finally {
+        _deletingChatKeys.delete(targetKey);
+      }
     }
     window._fin101DeleteChatSection = deleteChatSection;
 
@@ -3062,7 +3134,6 @@
       const targetKey = aiSelectedSectionKey || ctx.sectionKey;
       const { entry } = getSectionChatData(targetKey);
       if (!entry.messages.length) return;
-      if (!confirm("Delete this chat? (Your chapter question limit stays the same)")) return;
       aiHistoryOpen = false;
       deleteChatSection(targetKey);
     });
@@ -3252,7 +3323,10 @@
         histPanel.innerHTML = `
           <div class="ai-hist-head">
             <span>Recents</span>
-            ${aiSelectedSectionKey && aiSelectedSectionKey !== pageCtx.sectionKey ? `<button class="ai-hist-cur-btn" id="aiBackToPageChatBtn" type="button">Current Page</button>` : ""}
+            <div style="display:flex;gap:6px;align-items:center;">
+              <button class="ai-hist-cur-btn" id="aiHistNewChatBtn" type="button">+ New Chat</button>
+              ${aiSelectedSectionKey && aiSelectedSectionKey !== pageCtx.sectionKey ? `<button class="ai-hist-cur-btn" id="aiBackToPageChatBtn" type="button">Current Page</button>` : ""}
+            </div>
           </div>
           ${!chats.length
             ? `<div class="ai-hist-empty">No chats</div>`
@@ -3276,6 +3350,12 @@
                   </div>`;
               }).join("")}</div>`}`;
 
+        const newChatBtn = document.getElementById("aiHistNewChatBtn");
+        if (newChatBtn) {
+          newChatBtn.addEventListener("click", () => {
+            if (window._fin101StartNewChat) window._fin101StartNewChat();
+          });
+        }
         const curBtn = document.getElementById("aiBackToPageChatBtn");
         if (curBtn) {
           curBtn.addEventListener("click", () => {
@@ -3295,7 +3375,6 @@
           btn.addEventListener("click", (e) => {
             e.stopPropagation();
             const k = btn.dataset.hdel;
-            if (!confirm("Delete this chat?")) return;
             if (window._fin101DeleteChatSection) window._fin101DeleteChatSection(k);
           });
         });
@@ -3446,6 +3525,11 @@
 
     const targetTitle = (aiSelectedSectionKey && entry.title) ? entry.title : pageCtx.pageTitle;
     const historyPayload = entry.messages.slice(-4).map((m) => ({ role: m.role, content: m.content }));
+    const delMap = loadDeletedChatMap();
+    if (delMap[targetKey]) {
+      delete delMap[targetKey];
+      saveDeletedChatMap(delMap);
+    }
     entry.title = targetTitle;
     entry.updatedAt = Date.now();
     entry.messages.push({ role: "user", content: q });
@@ -3463,7 +3547,7 @@
         body: JSON.stringify({
           sectionKey: targetKey,
           pageTitle: targetTitle,
-          pageContext: targetKey === pageCtx.sectionKey ? pageCtx.pageContext : targetTitle,
+          pageContext: baseSectionKey(targetKey) === pageCtx.sectionKey ? pageCtx.pageContext : targetTitle,
           question: q,
           history: historyPayload,
           ...(aiIsAdmin ? { modelId: aiSelectedModel } : {}),
@@ -3554,13 +3638,14 @@
 
   let _netChatSyncing = false;
   async function syncNetworkChatStore() {
-    if (_netChatSyncing || aiChatSending) return;
+    if (_netChatSyncing || aiChatSending || _deletingChatKeys.size > 0) return;
     _netChatSyncing = true;
     try {
       const res = await fetch("/api/chat", { method: "GET", cache: "no-store" });
       if (!res.ok) return;
       const data = await res.json().catch(() => null);
       if (!data || !data.sections || typeof data.sections !== "object") return;
+      if (_deletingChatKeys.size > 0) return;
 
       const prevAdmin = aiIsAdmin;
       if (data.isAdmin) {
@@ -3574,16 +3659,36 @@
       }
 
       const localStore = loadAiChatStore();
+      const localDelMap = loadDeletedChatMap();
+      const remoteDelMap = (data.deletedKeys && typeof data.deletedKeys === "object") ? data.deletedKeys : {};
       const now = Date.now();
       let remoteSections = data.sections;
+
+      // Apply remote deletion tombstones to localStore first
+      for (const [dk, ts] of Object.entries(remoteDelMap)) {
+        const delTs = Number(ts) || 0;
+        const loc = localStore[dk];
+        if (loc && (Number(loc.updatedAt) || 0) <= delTs) {
+          if (dk.includes("__")) delete localStore[dk];
+          else {
+            loc.messages = [];
+            loc.clearedAt = Math.max(Number(loc.clearedAt) || 0, delTs);
+          }
+        }
+        if (delTs > (Number(localDelMap[dk]) || 0)) localDelMap[dk] = delTs;
+      }
+      saveDeletedChatMap(localDelMap);
 
       // Check if this device has local chats/quota not yet persisted on the network Blob
       const needsUpload = Object.entries(localStore).some(([k, loc]) => {
         if (!loc || (loc.resetAt && now > loc.resetAt)) return false;
+        const tombstone = Math.max(Number(localDelMap[k]) || 0, Number(remoteDelMap[k]) || 0);
+        if (tombstone && (Number(loc.updatedAt) || 0) <= tombstone) return false;
         const rem = remoteSections[k];
         const locUsed = Number(loc.used) || 0;
         const locMsgs = Array.isArray(loc.messages) ? loc.messages.length : 0;
         if (!rem) return locUsed > 0 || locMsgs > 0;
+        if ((Number(rem.clearedAt) || 0) >= (Number(loc.updatedAt) || 0)) return false;
         return locUsed > (Number(rem.used) || 0) || locMsgs > (Array.isArray(rem.messages) ? rem.messages.length : 0);
       });
 
@@ -3604,13 +3709,21 @@
       const merged = { ...localStore };
       for (const [k, remote] of Object.entries(remoteSections)) {
         if (!remote || typeof remote !== "object") continue;
+        const localDelTs = Number(localDelMap[k]) || 0;
+        if (localDelTs && (Number(remote.updatedAt) || 0) <= localDelTs) continue;
         const local = merged[k] || {};
+        const remoteCleared = Number(remote.clearedAt) || 0;
+        const localCleared = Number(local.clearedAt) || 0;
+        const useRemoteMsgs = Array.isArray(remote.messages)
+          ? (localCleared > (Number(remote.updatedAt) || 0) ? [] : remote.messages)
+          : (local.messages || []);
         merged[k] = {
           used: Math.max(Number(local.used) || 0, Number(remote.used) || 0),
           resetAt: remote.resetAt || local.resetAt || (Date.now() + AI_CHAT_DAY_MS),
           title: remote.title || local.title || "",
           updatedAt: Math.max(Number(local.updatedAt) || 0, Number(remote.updatedAt) || 0),
-          messages: Array.isArray(remote.messages) ? remote.messages : (local.messages || []),
+          clearedAt: Math.max(localCleared, remoteCleared),
+          messages: useRemoteMsgs,
         };
       }
       saveAiChatStore(merged);
