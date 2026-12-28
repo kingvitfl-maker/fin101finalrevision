@@ -3292,7 +3292,9 @@
       const hasAr = /[\u0600-\u06FF]/.test(inputEl.value);
       inputEl.dir = hasAr ? "rtl" : "ltr";
       inputEl.style.height = "auto";
-      inputEl.style.height = Math.min(window.innerWidth <= 640 ? 92 : 110, Math.max(22, inputEl.scrollHeight)) + "px";
+      inputEl.style.height = Math.min(window.innerWidth <= 640 ? 102 : 124, Math.max(36, inputEl.scrollHeight)) + "px";
+      const sBtn = document.getElementById("aiChatSendBtn");
+      if (sBtn) sBtn.disabled = aiChatSending || inputEl.disabled || !inputEl.value.trim();
     });
     inputEl.addEventListener("keydown", (e) => {
       if (e.key === "Enter" && !e.shiftKey) {
@@ -3557,7 +3559,7 @@
         ? "Chapter limit reached (10/10)"
         : "Ask ChatGPT";
     }
-    if (sendBtn) sendBtn.disabled = disabled;
+    if (sendBtn) sendBtn.disabled = disabled || !(inputEl && inputEl.value.trim());
     if (noteEl) {
       if (aiIsAdmin) {
         const picked = aiAdminModels.find((m) => m.id === aiSelectedModel);
