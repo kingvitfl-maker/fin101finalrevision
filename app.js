@@ -2741,11 +2741,11 @@
     if (v === "chapters") {
       const ch = DATA.chapters[state.chapterIdx] || DATA.chapters[0];
       sectionKey = ch ? ch.id : "ch1";
-      pageTitle = ch ? `Chapter ${ch.num}: ${ch.enTitle}` : "Chapters";
+      pageTitle = ch ? `Chapter ${ch.num}: ${ch.titleEn || ch.title || ""}`.replace(/:\s*$/, "") : "Chapters";
     } else if (v === "mindmaps") {
       const mm = DATA.mindmaps[state.mindmapIdx] || DATA.mindmaps[0];
       sectionKey = `ch${state.mindmapIdx + 1}`;
-      pageTitle = mm ? `Mind Map · Ch ${mm.num}: ${mm.titleEn || ""}` : "Mind Maps";
+      pageTitle = mm ? `Mind Map · Ch ${mm.num}` : "Mind Maps";
     } else if (v === "cheatsheet") {
       sectionKey = "cheatsheet";
       pageTitle = "Formulas & Exam Traps";
@@ -2866,6 +2866,15 @@
     });
   }
 
+  function formatChatMessageHtml(text) {
+    return escapeHtml(text || "")
+      .replace(/^---+$/gm, "")
+      .replace(/^#{1,4}\s+(.+)$/gm, "<strong>$1</strong>")
+      .replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>")
+      .replace(/\n{3,}/g, "\n\n")
+      .trim();
+  }
+
   function syncAiTutorUI() {
     ensureAiTutorDom();
     const ctx = getCurrentTutorContext();
@@ -2914,7 +2923,8 @@
     } else {
       msgsEl.innerHTML = entry.messages.map((m) => {
         const isAr = /[\u0600-\u06FF]/.test(m.content || "");
-        return `<div class="ai-msg ${m.role} ${isAr ? "rtl" : ""}">${escapeHtml(m.content || "")}${m.provider ? `<div class="ai-msg-meta">AI Tutor (${escapeHtml(m.provider)})</div>` : ""}</div>`;
+        const bodyHtml = m.role === "assistant" ? formatChatMessageHtml(m.content) : escapeHtml(m.content || "");
+        return `<div class="ai-msg ${m.role} ${isAr ? "rtl" : ""}">${bodyHtml}${m.provider ? `<div class="ai-msg-meta">AI Tutor (${escapeHtml(m.provider)})</div>` : ""}</div>`;
       }).join("");
       if (aiChatSending) {
         msgsEl.innerHTML += `<div class="ai-msg assistant">⏳ Thinking about your question...</div>`;
