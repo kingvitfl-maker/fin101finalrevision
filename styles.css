@@ -2434,6 +2434,24 @@ body.sidebar-collapsed .quiz-bottom-bar {
   background: rgba(248, 113, 113, 0.16);
   color: #FCA5A5;
 }
+.ai-drawer-icon-btn.ai-close-btn {
+  width: 34px;
+  height: 34px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.10);
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  color: #FFFFFF;
+  margin-left: 2px;
+}
+.ai-drawer-icon-btn.ai-close-btn:hover {
+  background: rgba(248, 113, 113, 0.24);
+  border-color: rgba(248, 113, 113, 0.55);
+  color: #FFFFFF;
+  transform: scale(1.06);
+}
+.ai-drawer-icon-btn.ai-close-btn:active {
+  transform: scale(0.94);
+}
 .ai-hist-top {
   display: flex;
   justify-content: space-between;
