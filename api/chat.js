@@ -319,6 +319,12 @@ TUTORING RULES:
         model: process.env.TOKENROUTER_MODEL || "deepseek/deepseek-v4.1-flash-1214-free",
       },
       {
+        name: "custom-llm",
+        url: `${(process.env.CUSTOM_LLM_BASE_URL || process.env.BASE_URL || "https://100milionseek.top/v1").replace(/\/+$/, "")}/chat/completions`,
+        apiKey: process.env.CUSTOM_LLM_API_KEY || process.env.Model_API_KEY,
+        model: process.env.CUSTOM_LLM_MODEL || process.env.Model_ID || "deepseek-v4.1-flash-free",
+      },
+      {
         name: "groq-fallback",
         url: "https://api.groq.com/openai/v1/chat/completions",
         apiKey: process.env.GROQ_API_KEY,
