@@ -2711,7 +2711,285 @@
     else if (state.view === "quiz") renderQuiz();
     else if (state.view === "mock") renderMockExam();
     if (state.view !== "quiz") renderStudyBottomBar();
+    syncAiTutorUI();
     triggerViewAnim();
+  }
+
+  // ==================== AI STUDY TUTOR SIDE DRAWER (10 Qs / CHAPTER) ====================
+  const AI_CHAT_STORE_KEY = "fin101_ai_chat_v1";
+  const AI_CHAT_LIMIT = 10;
+  const AI_CHAT_DAY_MS = 24 * 60 * 60 * 1000;
+  let aiChatOpen = false;
+  let aiChatSending = false;
+
+  function loadAiChatStore() {
+    try {
+      const raw = JSON.parse(localStorage.getItem(AI_CHAT_STORE_KEY) || "{}");
+      return raw && typeof raw === "object" ? raw : {};
+    } catch {
+      return {};
+    }
+  }
+  function saveAiChatStore(obj) {
+    try { localStorage.setItem(AI_CHAT_STORE_KEY, JSON.stringify(obj)); } catch {}
+  }
+
+  function getCurrentTutorContext() {
+    const v = state.view;
+    let sectionKey = v || "overview";
+    let pageTitle = "FIN101 Overview & Study Plan";
+    if (v === "chapters") {
+      const ch = DATA.chapters[state.chapterIdx] || DATA.chapters[0];
+      sectionKey = ch ? ch.id : "ch1";
+      pageTitle = ch ? `Chapter ${ch.num}: ${ch.enTitle}` : "Chapters";
+    } else if (v === "mindmaps") {
+      const mm = DATA.mindmaps[state.mindmapIdx] || DATA.mindmaps[0];
+      sectionKey = `ch${state.mindmapIdx + 1}`;
+      pageTitle = mm ? `Mind Map · Ch ${mm.num}: ${mm.titleEn || ""}` : "Mind Maps";
+    } else if (v === "cheatsheet") {
+      sectionKey = "cheatsheet";
+      pageTitle = "Formulas & Exam Traps";
+    } else if (v === "quiz") {
+      sectionKey = `quiz_${state.quizTab || "mcq"}`;
+      pageTitle = `Quiz & Problems (${(state.quizTab || "mcq").toUpperCase()})`;
+    } else if (v === "mock") {
+      sectionKey = "mock";
+      pageTitle = "Mock Final Exam (60m)";
+    }
+    const rawText = (appRoot ? appRoot.innerText : "").replace(/\s+/g, " ").trim().slice(0, 3400);
+    return { sectionKey, pageTitle, pageContext: rawText };
+  }
+
+  function getSectionChatData(sectionKey) {
+    const store = loadAiChatStore();
+    const now = Date.now();
+    let entry = store[sectionKey];
+    if (!entry || (entry.resetAt && now > entry.resetAt)) {
+      entry = { used: 0, resetAt: now + AI_CHAT_DAY_MS, messages: [] };
+      store[sectionKey] = entry;
+      saveAiChatStore(store);
+    }
+    return { store, entry, remaining: Math.max(0, AI_CHAT_LIMIT - (entry.used || 0)) };
+  }
+
+  function ensureAiTutorDom() {
+    if (document.getElementById("aiTutorFab")) return;
+
+    const fab = document.createElement("button");
+    fab.id = "aiTutorFab";
+    fab.className = "ai-tutor-fab";
+    fab.type = "button";
+    fab.innerHTML = `<span>✨ Ask AI</span><span class="ai-tutor-fab-badge" id="aiFabBadge">10/10</span>`;
+    document.body.appendChild(fab);
+
+    const bd = document.createElement("div");
+    bd.id = "aiDrawerBackdrop";
+    bd.className = "ai-drawer-backdrop";
+    document.body.appendChild(bd);
+
+    const drawer = document.createElement("aside");
+    drawer.id = "aiTutorDrawer";
+    drawer.className = "ai-tutor-drawer";
+    drawer.setAttribute("aria-label", "AI Study Tutor Chat");
+    drawer.innerHTML = `
+      <div class="ai-drawer-head">
+        <div class="ai-drawer-head-top">
+          <div class="ai-drawer-title"><span>✨</span><span>AI Study Tutor</span></div>
+          <div class="ai-drawer-head-btns">
+            <button class="ai-drawer-icon-btn" id="aiClearChatBtn" type="button" title="Clear chat view">↺</button>
+            <button class="ai-drawer-icon-btn" id="aiCloseDrawerBtn" type="button" title="Close">×</button>
+          </div>
+        </div>
+        <div class="ai-drawer-meta">
+          <span class="ai-ctx-pill" id="aiCtxPill">📖 FIN101</span>
+          <span class="ai-quota-pill" id="aiQuotaPill">10 / 10 left</span>
+        </div>
+      </div>
+      <div class="ai-drawer-msgs" id="aiDrawerMsgs"></div>
+      <div class="ai-chips" id="aiStarterChips">
+        <button class="ai-chip" type="button" data-ask="Explain this page simply in key bullet points.">Explain this page</button>
+        <button class="ai-chip" type="button" data-ask="اشرحلي الجزء ده ببساطة بالمصري مع مثال سريع">اشرحلي ده ببساطة</button>
+        <button class="ai-chip" type="button" data-ask="What are the top exam traps in this section?">Top exam traps?</button>
+      </div>
+      <form class="ai-drawer-form" id="aiChatForm">
+        <div class="ai-drawer-input-row">
+          <textarea id="aiChatInput" class="ai-drawer-input" rows="1" placeholder="Ask about anything on this page (EN or عربي)..."></textarea>
+          <button id="aiChatSendBtn" class="ai-drawer-send" type="submit">Send</button>
+        </div>
+        <div class="ai-drawer-note">
+          <span id="aiNoteTxt">Reads your current chapter/page · 10 Qs/chapter</span>
+          <span>Enter ↵</span>
+        </div>
+      </form>`;
+    document.body.appendChild(drawer);
+
+    function setDrawerOpen(open) {
+      aiChatOpen = open;
+      drawer.classList.toggle("open", open);
+      bd.classList.toggle("open", open);
+      if (open) {
+        syncAiTutorUI();
+        setTimeout(() => document.getElementById("aiChatInput")?.focus(), 180);
+      }
+    }
+
+    fab.addEventListener("click", () => setDrawerOpen(!aiChatOpen));
+    bd.addEventListener("click", () => setDrawerOpen(false));
+    document.getElementById("aiCloseDrawerBtn").addEventListener("click", () => setDrawerOpen(false));
+    document.addEventListener("keydown", (e) => {
+      if (e.key === "Escape" && aiChatOpen) setDrawerOpen(false);
+    });
+
+    document.getElementById("aiClearChatBtn").addEventListener("click", () => {
+      const ctx = getCurrentTutorContext();
+      const { store, entry } = getSectionChatData(ctx.sectionKey);
+      entry.messages = [];
+      store[ctx.sectionKey] = entry;
+      saveAiChatStore(store);
+      syncAiTutorUI();
+    });
+
+    drawer.querySelectorAll("[data-ask]").forEach((chip) => {
+      chip.addEventListener("click", () => sendAiChatQuestion(chip.dataset.ask));
+    });
+
+    const inputEl = document.getElementById("aiChatInput");
+    inputEl.addEventListener("keydown", (e) => {
+      if (e.key === "Enter" && !e.shiftKey) {
+        e.preventDefault();
+        sendAiChatQuestion(inputEl.value);
+      }
+    });
+    document.getElementById("aiChatForm").addEventListener("submit", (e) => {
+      e.preventDefault();
+      sendAiChatQuestion(inputEl.value);
+    });
+  }
+
+  function syncAiTutorUI() {
+    ensureAiTutorDom();
+    const ctx = getCurrentTutorContext();
+    const { entry, remaining } = getSectionChatData(ctx.sectionKey);
+
+    const badge = document.getElementById("aiFabBadge");
+    if (badge) {
+      badge.textContent = `${remaining}/${AI_CHAT_LIMIT}`;
+      badge.className = "ai-tutor-fab-badge" + (remaining === 0 ? " empty" : remaining <= 3 ? " low" : "");
+    }
+    const ctxPill = document.getElementById("aiCtxPill");
+    if (ctxPill) ctxPill.textContent = `📖 ${ctx.pageTitle}`;
+    const qPill = document.getElementById("aiQuotaPill");
+    if (qPill) {
+      qPill.textContent = `${remaining} / ${AI_CHAT_LIMIT} left`;
+      qPill.className = "ai-quota-pill" + (remaining === 0 ? " empty" : remaining <= 3 ? " low" : "");
+    }
+
+    const inputEl = document.getElementById("aiChatInput");
+    const sendBtn = document.getElementById("aiChatSendBtn");
+    const chips = document.getElementById("aiStarterChips");
+    const noteEl = document.getElementById("aiNoteTxt");
+    const disabled = remaining <= 0 || aiChatSending;
+    if (inputEl) {
+      inputEl.disabled = remaining <= 0;
+      inputEl.placeholder = remaining <= 0
+        ? "Chapter limit reached (10/10). Switch chapter to ask more."
+        : "Ask about anything on this page (EN or عربي)...";
+    }
+    if (sendBtn) sendBtn.disabled = disabled;
+    if (chips) chips.style.display = (entry.messages.length === 0 && remaining > 0) ? "flex" : "none";
+    if (noteEl) {
+      noteEl.textContent = remaining <= 0
+        ? "Limit reached for this chapter (protects free AI quota)."
+        : `Reads "${ctx.pageTitle.slice(0, 26)}" · ${remaining} left`;
+    }
+
+    const msgsEl = document.getElementById("aiDrawerMsgs");
+    if (!msgsEl) return;
+    if (!entry.messages.length) {
+      msgsEl.innerHTML = `
+        <div class="ai-msg assistant">
+          <strong>👋 Hi! I'm your FIN101 AI Tutor.</strong>\nI'm reading <strong>${escapeHtml(ctx.pageTitle)}</strong> right now.\nAsk me about any concept, graph, or formula you don't understand — in English or Arabic!
+          <div class="ai-msg-meta">Quota: ${remaining} of ${AI_CHAT_LIMIT} questions left on this chapter</div>
+        </div>`;
+    } else {
+      msgsEl.innerHTML = entry.messages.map((m) => {
+        const isAr = /[\u0600-\u06FF]/.test(m.content || "");
+        return `<div class="ai-msg ${m.role} ${isAr ? "rtl" : ""}">${escapeHtml(m.content || "")}${m.provider ? `<div class="ai-msg-meta">AI Tutor (${escapeHtml(m.provider)})</div>` : ""}</div>`;
+      }).join("");
+      if (aiChatSending) {
+        msgsEl.innerHTML += `<div class="ai-msg assistant">⏳ Thinking about your question...</div>`;
+      }
+      msgsEl.scrollTop = msgsEl.scrollHeight;
+    }
+  }
+
+  async function sendAiChatQuestion(rawText) {
+    const q = String(rawText || "").trim();
+    if (!q || aiChatSending) return;
+    const ctx = getCurrentTutorContext();
+    const { store, entry, remaining } = getSectionChatData(ctx.sectionKey);
+    if (remaining <= 0) {
+      syncAiTutorUI();
+      return;
+    }
+
+    const inputEl = document.getElementById("aiChatInput");
+    if (inputEl) inputEl.value = "";
+
+    const historyPayload = entry.messages.slice(-4).map((m) => ({ role: m.role, content: m.content }));
+    entry.messages.push({ role: "user", content: q });
+    store[ctx.sectionKey] = entry;
+    saveAiChatStore(store);
+
+    aiChatSending = true;
+    syncAiTutorUI();
+
+    try {
+      const res = await fetch("/api/chat", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          sectionKey: ctx.sectionKey,
+          pageTitle: ctx.pageTitle,
+          pageContext: ctx.pageContext,
+          question: q,
+          history: historyPayload,
+        }),
+      });
+      const data = await res.json().catch(() => ({}));
+      const fresh = getSectionChatData(ctx.sectionKey);
+      if (!res.ok) {
+        if (typeof data.remaining === "number") {
+          fresh.entry.used = Math.max(fresh.entry.used || 0, AI_CHAT_LIMIT - data.remaining);
+        }
+        fresh.entry.messages.push({
+          role: "assistant",
+          content: `⚠️ ${data.error || "Could not answer right now. Please try again."}`,
+        });
+      } else {
+        fresh.entry.used = typeof data.remaining === "number"
+          ? Math.max(0, AI_CHAT_LIMIT - data.remaining)
+          : (fresh.entry.used || 0) + 1;
+        fresh.entry.messages.push({
+          role: "assistant",
+          content: data.reply || "Here's an explanation of this topic.",
+          provider: data.provider || "ai",
+        });
+      }
+      fresh.store[ctx.sectionKey] = fresh.entry;
+      saveAiChatStore(fresh.store);
+    } catch {
+      const fresh = getSectionChatData(ctx.sectionKey);
+      fresh.entry.messages.push({
+        role: "assistant",
+        content: "⚠️ Connection error — please check your internet and try again.",
+      });
+      fresh.store[ctx.sectionKey] = fresh.entry;
+      saveAiChatStore(fresh.store);
+    } finally {
+      aiChatSending = false;
+      syncAiTutorUI();
+    }
   }
 
   let _scoreSyncTimer = null;
