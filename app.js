@@ -94,6 +94,8 @@
     closeMobileSidebar();
     globalSearch.value = "";
     clearSearchBtn.classList.add("hidden");
+    document.getElementById("searchBox")?.classList.remove("expanded");
+    document.getElementById("topBar")?.classList.remove("searching");
     searchResultsView.classList.add("hidden");
     appRoot.classList.remove("hidden");
 
@@ -137,6 +139,51 @@
     }
   });
   backdrop.addEventListener("click", closeMobileSidebar);
+
+  // Expandable iPhone-style search icon in topbar
+  const searchBoxEl = document.getElementById("searchBox");
+  const searchTriggerBtn = document.getElementById("searchTriggerBtn");
+  const topBarEl = document.getElementById("topBar");
+  function setSearchExpanded(open) {
+    if (!searchBoxEl) return;
+    searchBoxEl.classList.toggle("expanded", open);
+    if (topBarEl) topBarEl.classList.toggle("searching", open);
+    if (open) {
+      setTimeout(() => globalSearch.focus(), 60);
+    }
+  }
+  if (searchTriggerBtn) {
+    searchTriggerBtn.addEventListener("click", () => {
+      const isOpen = searchBoxEl?.classList.contains("expanded");
+      if (isOpen && !globalSearch.value.trim()) {
+        setSearchExpanded(false);
+      } else {
+        setSearchExpanded(true);
+      }
+    });
+  }
+  globalSearch.addEventListener("blur", () => {
+    if (!globalSearch.value.trim()) {
+      setTimeout(() => {
+        if (document.activeElement !== globalSearch && !globalSearch.value.trim()) {
+          setSearchExpanded(false);
+        }
+      }, 150);
+    }
+  });
+  globalSearch.addEventListener("keydown", (e) => {
+    if (e.key === "Escape") {
+      globalSearch.value = "";
+      clearSearchBtn.classList.add("hidden");
+      searchResultsView.classList.add("hidden");
+      appRoot.classList.remove("hidden");
+      globalSearch.blur();
+      setSearchExpanded(false);
+    }
+  });
+  clearSearchBtn.addEventListener("click", () => {
+    setTimeout(() => setSearchExpanded(false), 40);
+  });
   document.getElementById("toggleArabicBtn").addEventListener("click", () => {
     state.hideAr = !state.hideAr;
     state.langPromptSeen = true;
@@ -383,6 +430,8 @@
   clearSearchBtn.addEventListener("click", () => {
     globalSearch.value = "";
     clearSearchBtn.classList.add("hidden");
+    document.getElementById("searchBox")?.classList.remove("expanded");
+    document.getElementById("topBar")?.classList.remove("searching");
     searchResultsView.classList.add("hidden");
     appRoot.classList.remove("hidden");
   });

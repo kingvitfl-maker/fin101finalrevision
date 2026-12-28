@@ -7,7 +7,7 @@
   <meta name="description" content="Complete interactive study platform for FIN101 Fundamentals of Microeconomics: 6 chapters, interactive NotebookLM Mind Maps, live Midpoint calculator, 96-question bank, and 60-minute Mock Final Exam." />
   <meta name="theme-color" content="#000000" />
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23151B28'/%3E%3Ctext x='16' y='21' font-family='sans-serif' font-size='14' font-weight='700' fill='%2393C5FD' text-anchor='middle'%3EF1%3C/text%3E%3C/svg%3E" />
-  <link rel="stylesheet" href="styles.css?v=51" />
+  <link rel="stylesheet" href="styles.css?v=52" />
 </head>
 <body class="hide-ar">
   <div class="app-shell">
@@ -60,17 +60,22 @@
 
     <!-- MAIN CONTENT -->
     <div class="main-wrap">
-      <!-- TOP UTILITY BAR -->
-      <header class="topbar">
+      <!-- TOP UTILITY BAR (iPhone iOS Liquid Glass Style) -->
+      <header class="topbar" id="topBar">
         <div class="topbar-right">
-          <button class="mobile-menu-btn" id="mobileMenuBtn" aria-label="Toggle sidebar" title="Toggle sidebar">☰</button>
-          <div class="search-box">
-            <span class="search-ico">⌕</span>
-            <input type="text" id="globalSearch" placeholder="Search chapters, formulas, or questions..." autocomplete="off" />
-            <button id="clearSearchBtn" class="clear-btn hidden" aria-label="Clear">×</button>
-          </div>
+          <button class="mobile-menu-btn" id="mobileMenuBtn" aria-label="Toggle sidebar" title="Toggle sidebar">
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"><line x1="4" y1="7" x2="20" y2="7"/><line x1="4" y1="12" x2="20" y2="12"/><line x1="4" y1="17" x2="20" y2="17"/></svg>
+          </button>
+          <span class="topbar-brand">FIN101</span>
         </div>
         <div class="topbar-left">
+          <div class="search-box" id="searchBox">
+            <button type="button" class="search-ico-btn" id="searchTriggerBtn" aria-label="Search" title="Search">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7.5"/><line x1="20" y1="20" x2="16.5" y2="16.5"/></svg>
+            </button>
+            <input type="text" id="globalSearch" placeholder="Search chapters, formulas..." autocomplete="off" />
+            <button id="clearSearchBtn" class="clear-btn hidden" type="button" aria-label="Clear">×</button>
+          </div>
           <button class="util-btn" id="toggleArabicBtn" title="Toggle Arabic study explanations">
             <span class="dot-ind" id="arDot"></span>
             <span id="arBtnLabel">Arabic Help: OFF</span>
@@ -137,7 +142,7 @@
     </div>
   </div>
 
-  <script src="data.js?v=51"></script>
-  <script src="app.js?v=51"></script>
+  <script src="data.js?v=52"></script>
+  <script src="app.js?v=52"></script>
 </body>
 </html>
