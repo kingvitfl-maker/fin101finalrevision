@@ -299,6 +299,26 @@ export async function POST(request) {
       return Response.json({ ok: true, limit: CHAPTER_LIMIT, isAdmin: adminVip, unlimited: hasUnlimited, deletedKeys: netState.deletedKeys || {}, sections }, { status: 200, headers });
     }
 
+    if (body.action === "delete_turn") {
+      if (!hasUnlimited) {
+        return Response.json({ error: "VIP or Admin access required." }, { status: 403, headers });
+      }
+      const idx = Number(body.index);
+      const netState = await readNetworkChatState(netKey);
+      const entry = normalizeSectionEntry(netState, sectionKey);
+      if (Number.isInteger(idx) && idx >= 0 && idx < entry.messages.length) {
+        const removeCount = entry.messages[idx]?.role === "user" && entry.messages[idx + 1]?.role === "assistant" ? 2 : 1;
+        entry.messages.splice(idx, removeCount);
+        entry.updatedAt = Date.now();
+        entry.clearedAt = Date.now();
+        await writeNetworkChatState(netKey, netState);
+      }
+      return Response.json(
+        { ok: true, messages: entry.messages, isAdmin: adminVip, unlimited: hasUnlimited },
+        { status: 200, headers }
+      );
+    }
+
     if (body.action === "clear") {
       const netState = await readNetworkChatState(netKey);
       const now = Date.now();

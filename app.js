@@ -3623,7 +3623,7 @@
     if (!msgsEl) return;
 
     const lastMsg = entry.messages[entry.messages.length - 1];
-    const chatSig = `${activeKey}|${activeTitle}|${entry.messages.length}|${lastMsg ? `${lastMsg.role}:${String(lastMsg.content || "").length}` : ""}|${aiChatSending ? 1 : 0}|${aiIsAdmin ? 1 : 0}`;
+    const chatSig = `${activeKey}|${activeTitle}|${entry.messages.length}|${lastMsg ? `${lastMsg.role}:${String(lastMsg.content || "").length}` : ""}|${aiChatSending ? 1 : 0}|${aiIsAdmin ? 1 : 0}|${aiHasUnlimited ? 1 : 0}`;
     if (chatSig === _lastRenderedChatSig && !forceScrollBottom) {
       return;
     }
@@ -3673,6 +3673,11 @@
                   <svg width="12.5" height="12.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg>
                   <span>Edit</span>
                 </button>` : ""}
+                ${isUnlim ? `
+                <button class="ai-copy-btn" type="button" data-del-turn-idx="${idx}" title="Delete this question & reply">
+                  <svg width="12.5" height="12.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/></svg>
+                  <span>Delete</span>
+                </button>` : ""}
                 <button class="ai-copy-btn" type="button" data-copy-idx="${idx}" title="Copy message">
                   <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
                   <span>Copy</span>
@@ -3693,6 +3698,37 @@
             </div>
           </div>`;
       }).join("");
+      msgsEl.querySelectorAll("[data-del-turn-idx]").forEach((btn) => {
+        btn.addEventListener("click", async () => {
+          if (!(aiIsAdmin || aiHasUnlimited) || aiChatSending) return;
+          const idx = Number(btn.dataset.delTurnIdx);
+          const fresh = getSectionChatData(activeKey);
+          if (!Number.isInteger(idx) || idx < 0 || idx >= fresh.entry.messages.length) return;
+          _deletingChatKeys.add(activeKey);
+          const removeCount =
+            fresh.entry.messages[idx]?.role === "user" && fresh.entry.messages[idx + 1]?.role === "assistant"
+              ? 2
+              : 1;
+          fresh.entry.messages.splice(idx, removeCount);
+          const now = Date.now();
+          fresh.entry.updatedAt = now;
+          fresh.entry.clearedAt = now;
+          fresh.store[activeKey] = fresh.entry;
+          saveAiChatStore(fresh.store);
+          _lastRenderedChatSig = "";
+          syncAiTutorUI();
+          try {
+            await fetch("/api/chat", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ action: "delete_turn", sectionKey: activeKey, index: idx }),
+            });
+          } catch {}
+          finally {
+            _deletingChatKeys.delete(activeKey);
+          }
+        });
+      });
       msgsEl.querySelectorAll("[data-edit-idx]").forEach((btn) => {
         btn.addEventListener("click", () => {
           if (!aiIsAdmin || aiChatSending) return;
