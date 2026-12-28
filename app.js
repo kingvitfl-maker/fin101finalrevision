@@ -4085,7 +4085,7 @@
   syncArabicToggle();
   syncSidebarState();
   updateProgressUI();
-  // === TEXT SELECTION -> FLOATING "ASK CHATGPT" iOS PILL ===
+  // === TEXT SELECTION -> FLOATING "ASK CHATGPT" iOS PILL (CHAPTERS + INSIDE CHATGPT REPLIES) ===
   (function initSelectionAskPill() {
     let pop = null;
     let selectedQuote = "";
@@ -4098,8 +4098,7 @@
       pop.type = "button";
       pop.className = "ai-sel-ask-pop hidden";
       pop.innerHTML = `<span class="ai-sel-ico">${CHATGPT_SVG}</span><span>Ask ChatGPT</span>`;
-      pop.addEventListener("mousedown", (e) => e.preventDefault());
-      pop.addEventListener("click", (e) => {
+      const triggerAsk = (e) => {
         e.preventDefault();
         e.stopPropagation();
         const quote = selectedQuote;
@@ -4110,7 +4109,12 @@
         if (window._fin101OpenAiDrawer) window._fin101OpenAiDrawer(false);
         const promptText = `Explain this clearly:\n"${quote}"`;
         setTimeout(() => sendAiChatQuestion(promptText), 80);
+      };
+      pop.addEventListener("mousedown", (e) => e.preventDefault());
+      pop.addEventListener("pointerdown", (e) => {
+        if (e.pointerType === "touch") triggerAsk(e);
       });
+      pop.addEventListener("click", triggerAsk);
       document.body.appendChild(pop);
       return pop;
     }
@@ -4127,16 +4131,19 @@
         return;
       }
       const txt = sel.toString().replace(/\s+/g, " ").trim();
-      if (txt.length < 3) {
+      if (txt.length < 2) {
         hidePop();
         return;
       }
       const anchorEl = sel.anchorNode?.nodeType === 1 ? sel.anchorNode : sel.anchorNode?.parentElement;
-      if (!anchorEl || !appRoot.contains(anchorEl)) {
+      const msgsEl = document.getElementById("aiDrawerMsgs");
+      const inStudy = !!(anchorEl && appRoot && appRoot.contains(anchorEl));
+      const inChat = !!(anchorEl && msgsEl && msgsEl.contains(anchorEl));
+      if (!inStudy && !inChat) {
         hidePop();
         return;
       }
-      if (anchorEl.closest("input, textarea, button, #aiTutorDrawer")) {
+      if (anchorEl.closest("input, textarea, button, select")) {
         hidePop();
         return;
       }
@@ -4148,17 +4155,27 @@
       selectedQuote = txt.slice(0, 420);
       const el = ensurePop();
       el.classList.remove("hidden");
-      const popW = el.offsetWidth || 138;
-      const popH = el.offsetHeight || 36;
+      const popW = el.offsetWidth || 142;
+      const popH = el.offsetHeight || 38;
+      const isMobile = window.innerWidth <= 768 || window.matchMedia("(pointer: coarse)").matches;
       const left = Math.max(12, Math.min(window.innerWidth - popW - 12, rect.left + rect.width / 2 - popW / 2));
-      const top = rect.top > popH + 16 ? rect.top - popH - 10 : Math.min(window.innerHeight - popH - 12, rect.bottom + 10);
+      let top;
+      if (isMobile) {
+        // On phones, Android/iOS native "Copy | Select All" toolbar sits ABOVE selection,
+        // so always place Ask ChatGPT cleanly BELOW the selection (with extra clearance for touch handles).
+        const belowTop = rect.bottom + 24;
+        const maxBottom = window.innerHeight - popH - (inChat ? 96 : 100);
+        top = belowTop <= maxBottom ? belowTop : Math.max(72, maxBottom);
+      } else {
+        top = rect.top > popH + 16 ? rect.top - popH - 10 : Math.min(window.innerHeight - popH - 14, rect.bottom + 12);
+      }
       el.style.left = `${Math.round(left)}px`;
       el.style.top = `${Math.round(top)}px`;
     }
 
     const scheduleCheck = () => {
       clearTimeout(selTimer);
-      selTimer = setTimeout(updatePopFromSelection, 90);
+      selTimer = setTimeout(updatePopFromSelection, 100);
     };
     document.addEventListener("mouseup", scheduleCheck);
     document.addEventListener("touchend", scheduleCheck, { passive: true });
