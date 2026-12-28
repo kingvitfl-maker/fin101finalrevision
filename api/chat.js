@@ -1,34 +1,40 @@
-// FIN101 Context-Aware AI Study Tutor Chat — POST /api/chat
+// FIN101 Context-Aware AI Study Tutor Chat — GET / POST /api/chat
 // Multi-provider failover: Groq -> OpenRouter -> TokenRouter -> Groq Llama 3.3 fallback
-// Dual rate limiting: 10 questions per chapter/section per IP (24h) + 6 req/min burst guard
-import { getClientIp, readAnalyticsState } from "./_store.js";
+// Network-wide persistent rate limiting & shared chat sync (10 questions/chapter per network / 24h)
+import {
+  getClientIp,
+  getNetworkKey,
+  readAnalyticsState,
+  readNetworkChatState,
+  writeNetworkChatState,
+} from "./_store.js";
 
 const CHAPTER_LIMIT = 10;
 const CHAPTER_WINDOW_MS = 24 * 60 * 60 * 1000;
 const BURST_LIMIT = 6;
 const BURST_WINDOW_MS = 60 * 1000;
+const MAX_MSGS_PER_SECTION = 24;
 
-const chapterHits = new Map(); // key: `${ip}::${sectionKey}` -> { count, resetAt }
-const burstHits = new Map();   // key: ip -> { count, resetAt }
+const burstHits = new Map(); // key: netKey -> { count, resetAt }
 
 function corsHeaders() {
   return {
     "Access-Control-Allow-Origin": "*",
-    "Access-Control-Allow-Methods": "POST, OPTIONS",
+    "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
     "Access-Control-Allow-Headers": "Content-Type",
     "Cache-Control": "no-store",
   };
 }
 
-function checkBurstLimit(ip) {
+function checkBurstLimit(netKey) {
   const now = Date.now();
-  const e = burstHits.get(ip) || { count: 0, resetAt: now + BURST_WINDOW_MS };
+  const e = burstHits.get(netKey) || { count: 0, resetAt: now + BURST_WINDOW_MS };
   if (now > e.resetAt) {
     e.count = 0;
     e.resetAt = now + BURST_WINDOW_MS;
   }
   e.count += 1;
-  burstHits.set(ip, e);
+  burstHits.set(netKey, e);
   if (burstHits.size > 600) {
     for (const [k, v] of burstHits) {
       if (now > v.resetAt) burstHits.delete(k);
@@ -37,21 +43,24 @@ function checkBurstLimit(ip) {
   return e.count > BURST_LIMIT;
 }
 
-function getChapterQuota(ip, sectionKey) {
+function normalizeSectionEntry(netState, sectionKey) {
   const now = Date.now();
-  const key = `${ip}::${sectionKey}`;
-  const e = chapterHits.get(key) || { count: 0, resetAt: now + CHAPTER_WINDOW_MS };
-  if (now > e.resetAt) {
-    e.count = 0;
-    e.resetAt = now + CHAPTER_WINDOW_MS;
+  if (!netState.sections || typeof netState.sections !== "object") {
+    netState.sections = {};
   }
-  chapterHits.set(key, e);
-  if (chapterHits.size > 2000) {
-    for (const [k, v] of chapterHits) {
-      if (now > v.resetAt) chapterHits.delete(k);
-    }
+  let entry = netState.sections[sectionKey];
+  if (!entry || (entry.resetAt && now > entry.resetAt)) {
+    entry = {
+      used: 0,
+      resetAt: now + CHAPTER_WINDOW_MS,
+      title: "",
+      updatedAt: now,
+      messages: [],
+    };
+    netState.sections[sectionKey] = entry;
   }
-  return e;
+  if (!Array.isArray(entry.messages)) entry.messages = [];
+  return entry;
 }
 
 async function callProvider({ name, url, apiKey, model, extraHeaders, messages, timeoutMs = 18000 }) {
@@ -89,10 +98,45 @@ export async function OPTIONS() {
   return new Response(null, { status: 204, headers: corsHeaders() });
 }
 
+export async function GET(request) {
+  const headers = corsHeaders();
+  try {
+    const ip = getClientIp(request);
+    const analytics = await readAnalyticsState().catch(() => null);
+    if (analytics?.blockedIps?.[ip]) {
+      return Response.json(
+        { error: "Access restricted by administrator." },
+        { status: 403, headers }
+      );
+    }
+    const netKey = getNetworkKey(ip);
+    const netState = await readNetworkChatState(netKey);
+    const now = Date.now();
+    const sections = {};
+    for (const [k, v] of Object.entries(netState.sections || {})) {
+      if (!v || (v.resetAt && now > v.resetAt)) continue;
+      sections[k] = {
+        used: Number(v.used) || 0,
+        resetAt: v.resetAt || now + CHAPTER_WINDOW_MS,
+        title: v.title || "",
+        updatedAt: v.updatedAt || now,
+        messages: Array.isArray(v.messages) ? v.messages.slice(-MAX_MSGS_PER_SECTION) : [],
+      };
+    }
+    return Response.json(
+      { ok: true, limit: CHAPTER_LIMIT, sections },
+      { status: 200, headers }
+    );
+  } catch {
+    return Response.json({ ok: false, limit: CHAPTER_LIMIT, sections: {} }, { status: 200, headers });
+  }
+}
+
 export async function POST(request) {
   const headers = corsHeaders();
   try {
     const ip = getClientIp(request);
+    const netKey = getNetworkKey(ip);
 
     const analytics = await readAnalyticsState().catch(() => null);
     if (analytics?.blockedIps?.[ip]) {
@@ -102,19 +146,37 @@ export async function POST(request) {
       );
     }
 
-    if (checkBurstLimit(ip)) {
+    const body = await request.json().catch(() => null);
+    if (!body) {
+      return Response.json({ error: "Invalid request." }, { status: 400, headers });
+    }
+
+    const sectionKey = String(body.sectionKey || "general").replace(/[^a-zA-Z0-9_-]/g, "").slice(0, 32) || "general";
+
+    // Allow clearing visible chat messages on the network without resetting the quota
+    if (body.action === "clear") {
+      const netState = await readNetworkChatState(netKey);
+      const entry = normalizeSectionEntry(netState, sectionKey);
+      entry.messages = [];
+      entry.updatedAt = Date.now();
+      await writeNetworkChatState(netKey, netState);
       return Response.json(
-        { error: "You're asking too fast — please wait a few seconds before your next question." },
+        { ok: true, remaining: Math.max(0, CHAPTER_LIMIT - (entry.used || 0)), limit: CHAPTER_LIMIT },
+        { status: 200, headers }
+      );
+    }
+
+    if (checkBurstLimit(netKey)) {
+      return Response.json(
+        { error: "Your network is sending questions too fast — please wait a few seconds before your next question." },
         { status: 429, headers }
       );
     }
 
-    const body = await request.json().catch(() => null);
-    if (!body || typeof body.question !== "string") {
+    if (typeof body.question !== "string") {
       return Response.json({ error: "Missing question." }, { status: 400, headers });
     }
 
-    const sectionKey = String(body.sectionKey || "general").replace(/[^a-zA-Z0-9_-]/g, "").slice(0, 32) || "general";
     const pageTitle = String(body.pageTitle || "FIN101 Fundamentals of Microeconomics").slice(0, 180);
     const pageContext = String(body.pageContext || "").slice(0, 3600);
     const question = body.question.trim().slice(0, 800);
@@ -123,11 +185,12 @@ export async function POST(request) {
       return Response.json({ error: "Please type your question first." }, { status: 400, headers });
     }
 
-    const quota = getChapterQuota(ip, sectionKey);
-    if (quota.count >= CHAPTER_LIMIT) {
+    const netState = await readNetworkChatState(netKey);
+    const entry = normalizeSectionEntry(netState, sectionKey);
+    if ((entry.used || 0) >= CHAPTER_LIMIT) {
       return Response.json(
         {
-          error: `You reached the ${CHAPTER_LIMIT}-question limit for this section to keep the free AI fast for everyone. Switch to another chapter or try again later.`,
+          error: `Your network reached the ${CHAPTER_LIMIT}-question limit for this chapter to keep the free AI fast for everyone. Switch to another chapter or try again later.`,
           remaining: 0,
           limit: CHAPTER_LIMIT,
         },
@@ -197,15 +260,26 @@ TUTORING RULES:
       if (!p.apiKey) continue;
       try {
         const reply = await callProvider({ ...p, messages });
-        quota.count += 1;
-        const remaining = Math.max(0, CHAPTER_LIMIT - quota.count);
+        entry.used = (Number(entry.used) || 0) + 1;
+        entry.title = pageTitle;
+        entry.updatedAt = Date.now();
+        entry.messages.push(
+          { role: "user", content: question },
+          { role: "assistant", content: reply, provider: "ChatGPT" }
+        );
+        if (entry.messages.length > MAX_MSGS_PER_SECTION) {
+          entry.messages = entry.messages.slice(-MAX_MSGS_PER_SECTION);
+        }
+        await writeNetworkChatState(netKey, netState);
+
+        const remaining = Math.max(0, CHAPTER_LIMIT - entry.used);
         return Response.json(
           {
             reply,
             remaining,
             limit: CHAPTER_LIMIT,
             sectionKey,
-            provider: p.name.replace("-fallback", ""),
+            provider: "ChatGPT",
           },
           { status: 200, headers }
         );

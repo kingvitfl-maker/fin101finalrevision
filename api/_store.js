@@ -27,6 +27,74 @@ export function getClientIp(request) {
   return "unknown";
 }
 
+export function getNetworkKey(ipRaw) {
+  let ip = String(ipRaw || "").trim();
+  if (!ip || ip === "unknown") return "net:unknown";
+  if (ip.startsWith("::ffff:")) ip = ip.slice(7);
+  // IPv4 -> /24 subnet so all devices on the same Wi-Fi/router/ISP local network share quota & chats
+  const v4 = ip.match(/^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.\d{1,3}$/);
+  if (v4) {
+    return `net4:${v4[1]}.${v4[2]}.${v4[3]}.0/24`;
+  }
+  // IPv6 -> /48 network prefix
+  if (ip.includes(":")) {
+    const parts = ip.toLowerCase().split(":").filter(Boolean).slice(0, 3);
+    if (parts.length) return `net6:${parts.join(":")}::/48`;
+  }
+  return `net:${ip}`;
+}
+
+const chatMemCache = new Map();
+
+function chatBlobPath(netKey) {
+  const hash = crypto.createHash("sha256").update(String(netKey)).digest("hex").slice(0, 20);
+  return `chat/net-${hash}.json`;
+}
+
+export async function readNetworkChatState(netKey) {
+  const path = chatBlobPath(netKey);
+  try {
+    const result = await get(path, { access: "private", useCache: false });
+    if (result && result.statusCode === 200 && result.stream) {
+      const text = await new Response(result.stream).text();
+      const parsed = JSON.parse(text);
+      if (parsed && typeof parsed === "object" && parsed.sections && typeof parsed.sections === "object") {
+        chatMemCache.set(netKey, parsed);
+        return parsed;
+      }
+    }
+  } catch {
+    // Fallback to memory cache if blob does not exist yet
+  }
+  const cached = chatMemCache.get(netKey);
+  if (cached) return cached;
+  const fresh = { netKey, sections: {}, updatedAt: new Date().toISOString() };
+  chatMemCache.set(netKey, fresh);
+  return fresh;
+}
+
+export async function writeNetworkChatState(netKey, data) {
+  const path = chatBlobPath(netKey);
+  data.netKey = netKey;
+  data.updatedAt = new Date().toISOString();
+  chatMemCache.set(netKey, data);
+  if (chatMemCache.size > 400) {
+    const firstKey = chatMemCache.keys().next().value;
+    if (firstKey) chatMemCache.delete(firstKey);
+  }
+  try {
+    await put(path, JSON.stringify(data), {
+      access: "private",
+      contentType: "application/json",
+      allowOverwrite: true,
+      addRandomSuffix: false,
+    });
+  } catch {
+    // Keep in-memory cache even if transient blob error occurs
+  }
+  return data;
+}
+
 export function parseUserAgent(uaRaw) {
   const ua = String(uaRaw || "");
   if (!ua) return "Unknown Device";

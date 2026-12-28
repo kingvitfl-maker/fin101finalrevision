@@ -2876,6 +2876,7 @@
       if (open) {
         syncAiTutorUI();
         syncMobileDrawerViewport();
+        syncNetworkChatStore();
         if (window.innerWidth > 640) {
           setTimeout(() => document.getElementById("aiChatInput")?.focus(), 180);
         }
@@ -2906,6 +2907,11 @@
       saveAiChatStore(store);
       aiHistoryOpen = false;
       syncAiTutorUI();
+      fetch("/api/chat", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "clear", sectionKey: targetKey }),
+      }).catch(() => {});
     });
 
     const inputEl = document.getElementById("aiChatInput");
@@ -3260,6 +3266,36 @@
     }
   }
 
+  let _netChatSyncing = false;
+  async function syncNetworkChatStore() {
+    if (_netChatSyncing || aiChatSending) return;
+    _netChatSyncing = true;
+    try {
+      const res = await fetch("/api/chat", { method: "GET", cache: "no-store" });
+      if (!res.ok) return;
+      const data = await res.json().catch(() => null);
+      if (!data || !data.sections || typeof data.sections !== "object") return;
+      const store = loadAiChatStore();
+      for (const [k, remote] of Object.entries(data.sections)) {
+        if (!remote || typeof remote !== "object") continue;
+        const local = store[k] || {};
+        store[k] = {
+          used: Math.max(Number(local.used) || 0, Number(remote.used) || 0),
+          resetAt: remote.resetAt || local.resetAt || (Date.now() + AI_CHAT_DAY_MS),
+          title: remote.title || local.title || "",
+          updatedAt: Math.max(Number(local.updatedAt) || 0, Number(remote.updatedAt) || 0),
+          messages: Array.isArray(remote.messages) ? remote.messages : (local.messages || []),
+        };
+      }
+      saveAiChatStore(store);
+      syncAiTutorUI();
+    } catch {
+      // Ignore network errors so offline study still works
+    } finally {
+      _netChatSyncing = false;
+    }
+  }
+
   let _scoreSyncTimer = null;
 
   function computeLiveScoresPayload() {
@@ -3354,4 +3390,5 @@
   setView(initialView);
   maybeShowLangModal();
   trackVisitAndCheckBlock();
+  syncNetworkChatStore();
 })();
