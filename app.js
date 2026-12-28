@@ -127,14 +127,18 @@
       sidebar.classList.toggle("open");
       backdrop.classList.toggle("hidden");
     } else {
+      const willOpenSidebar = !!state.sidebarCollapsed;
       state.sidebarCollapsed = !state.sidebarCollapsed;
       saveState();
       syncSidebarState();
+      if (willOpenSidebar && window._fin101CloseAiDrawer) {
+        window._fin101CloseAiDrawer();
+      }
       if (state.view === "mindmaps") {
         setTimeout(() => {
           const fitBtn = document.getElementById("mmFitBtn");
           if (fitBtn) fitBtn.click();
-        }, 280);
+        }, 310);
       }
     }
   });
@@ -3020,6 +3024,11 @@
       bd.classList.toggle("open", open);
       document.body.classList.toggle("ai-drawer-open", open);
       if (open) {
+        if (window.innerWidth > 960 && !state.sidebarCollapsed) {
+          state.sidebarCollapsed = true;
+          saveState();
+          syncSidebarState();
+        }
         syncAiTutorUI();
         syncMobileDrawerViewport();
         syncNetworkChatStore();
@@ -3030,7 +3039,16 @@
         document.getElementById("aiChatInput")?.blur();
         syncMobileDrawerViewport();
       }
+      if (window.innerWidth > 960 && state.view === "mindmaps") {
+        setTimeout(() => {
+          const fitBtn = document.getElementById("mmFitBtn");
+          if (fitBtn) fitBtn.click();
+        }, 320);
+      }
     }
+    window._fin101CloseAiDrawer = () => {
+      if (aiChatOpen) setDrawerOpen(false);
+    };
 
     let aiDrawerExpanded = false;
     function setDrawerExpanded(expanded) {

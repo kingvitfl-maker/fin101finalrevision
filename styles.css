@@ -278,6 +278,7 @@ html[dir="ltr"] .sh-en { text-align: right; }
   min-width: 0;
   display: flex;
   flex-direction: column;
+  transition: margin-right 0.30s cubic-bezier(0.22, 1, 0.36, 1);
 }
 .topbar {
   position: sticky;
@@ -2191,6 +2192,31 @@ body.sidebar-collapsed .quiz-bottom-bar {
 }
 .ai-tutor-drawer.open {
   transform: translateX(0);
+}
+@media (min-width: 961px) {
+  body.ai-drawer-open .ai-drawer-backdrop {
+    display: none !important;
+    opacity: 0 !important;
+    pointer-events: none !important;
+  }
+  body.ai-drawer-open .main-wrap {
+    margin-right: 420px;
+  }
+  body.ai-drawer-open .ai-tutor-drawer {
+    box-shadow: none;
+    border-left: 1px solid rgba(255, 255, 255, 0.14);
+  }
+  body.ai-drawer-open .ai-tutor-fab {
+    opacity: 0;
+    pointer-events: none;
+    transform: translateY(14px) scale(0.92);
+  }
+  body.ai-drawer-open #quizBottomBar {
+    left: calc((100% - 420px) / 2);
+  }
+  #quizBottomBar {
+    transition: left 0.30s cubic-bezier(0.22, 1, 0.36, 1), transform 0.34s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.26s ease;
+  }
 }
 .ai-tutor-drawer.expanded {
   width: 100vw;
