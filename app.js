@@ -3018,8 +3018,44 @@
     }
     window.addEventListener("resize", syncMobileDrawerViewport);
 
+    function loadChatUiPrefs() {
+      try {
+        const raw = JSON.parse(localStorage.getItem("fin101_chat_ui_v1") || "{}");
+        return raw && typeof raw === "object" ? raw : {};
+      } catch {
+        return {};
+      }
+    }
+    function saveChatUiPrefs(patch) {
+      try {
+        const cur = loadChatUiPrefs();
+        localStorage.setItem("fin101_chat_ui_v1", JSON.stringify({ ...cur, ...patch }));
+      } catch {}
+    }
+
+    function restoreChatScrollNow() {
+      const msgsEl = document.getElementById("aiDrawerMsgs");
+      if (!msgsEl) return;
+      const key = msgsEl.dataset.activeKey || aiSelectedSectionKey || getCurrentTutorContext().sectionKey;
+      const saved = _chatScrollMap[key];
+      if (typeof saved === "number") {
+        msgsEl.scrollTop = saved;
+      }
+    }
+
     function setDrawerOpen(open) {
+      if (!open) {
+        const msgsEl = document.getElementById("aiDrawerMsgs");
+        if (msgsEl) {
+          const key = msgsEl.dataset.activeKey || aiSelectedSectionKey || getCurrentTutorContext().sectionKey;
+          if (key) {
+            _chatScrollMap[key] = msgsEl.scrollTop;
+            saveChatScrollMap();
+          }
+        }
+      }
       aiChatOpen = open;
+      saveChatUiPrefs({ open: !!open, selectedKey: aiSelectedSectionKey || null });
       drawer.classList.toggle("open", open);
       bd.classList.toggle("open", open);
       document.body.classList.toggle("ai-drawer-open", open);
@@ -3032,8 +3068,12 @@
         syncAiTutorUI();
         syncMobileDrawerViewport();
         syncNetworkChatStore();
+        requestAnimationFrame(() => {
+          restoreChatScrollNow();
+          setTimeout(restoreChatScrollNow, 60);
+        });
         if (window.innerWidth > 640) {
-          setTimeout(() => document.getElementById("aiChatInput")?.focus(), 180);
+          setTimeout(() => document.getElementById("aiChatInput")?.focus({ preventScroll: true }), 180);
         }
       } else {
         document.getElementById("aiChatInput")?.blur();
@@ -3049,10 +3089,16 @@
     window._fin101CloseAiDrawer = () => {
       if (aiChatOpen) setDrawerOpen(false);
     };
+    window._fin101OpenAiDrawer = (expanded = false) => {
+      if (!aiChatOpen) setDrawerOpen(true);
+      if (expanded && window.innerWidth > 640) setDrawerExpanded(true);
+    };
+    window._fin101SaveChatUiPrefs = saveChatUiPrefs;
 
     let aiDrawerExpanded = false;
     function setDrawerExpanded(expanded) {
       aiDrawerExpanded = !!expanded && window.innerWidth > 640;
+      saveChatUiPrefs({ expanded: aiDrawerExpanded });
       drawer.classList.toggle("expanded", aiDrawerExpanded);
       const expBtn = document.getElementById("aiExpandDrawerBtn");
       const edgeBtn = document.getElementById("aiEdgeExpandBtn");
@@ -3183,12 +3229,24 @@
     });
 
     const msgsElInit = document.getElementById("aiDrawerMsgs");
+    let _scrollSaveTimer = null;
     if (msgsElInit) {
       msgsElInit.addEventListener("scroll", () => {
+        if (!aiChatOpen) return;
         const key = msgsElInit.dataset.activeKey;
-        if (key) _chatScrollMap[key] = msgsElInit.scrollTop;
+        if (key) {
+          _chatScrollMap[key] = msgsElInit.scrollTop;
+          clearTimeout(_scrollSaveTimer);
+          _scrollSaveTimer = setTimeout(saveChatScrollMap, 120);
+        }
       }, { passive: true });
     }
+    window.addEventListener("pagehide", () => {
+      if (msgsElInit && aiChatOpen && msgsElInit.dataset.activeKey) {
+        _chatScrollMap[msgsElInit.dataset.activeKey] = msgsElInit.scrollTop;
+        saveChatScrollMap();
+      }
+    });
   }
 
   function formatInlineMd(raw) {
@@ -3269,7 +3327,19 @@
     return out.join("") || escapeHtml(text || "");
   }
 
-  const _chatScrollMap = {};
+  const _chatScrollMap = (() => {
+    try {
+      const raw = JSON.parse(localStorage.getItem("fin101_chat_scroll_v1") || "{}");
+      return raw && typeof raw === "object" ? raw : {};
+    } catch {
+      return {};
+    }
+  })();
+  function saveChatScrollMap() {
+    try {
+      localStorage.setItem("fin101_chat_scroll_v1", JSON.stringify(_chatScrollMap));
+    } catch {}
+  }
   let _lastRenderedChatSig = "";
   let aiIsAdmin = false;
   let aiAdminModels = [];
@@ -3934,4 +4004,17 @@
   maybeShowLangModal();
   trackVisitAndCheckBlock();
   syncNetworkChatStore();
+  // Restore ChatGPT drawer open/expanded state across page refresh
+  try {
+    const savedChatUi = JSON.parse(localStorage.getItem("fin101_chat_ui_v1") || "{}");
+    if (savedChatUi && savedChatUi.selectedKey) {
+      aiSelectedSectionKey = savedChatUi.selectedKey;
+    }
+    if (savedChatUi && savedChatUi.open) {
+      ensureAiTutorDom();
+      if (window._fin101OpenAiDrawer) {
+        window._fin101OpenAiDrawer(!!savedChatUi.expanded);
+      }
+    }
+  } catch {}
 })();
