@@ -24,25 +24,33 @@ const burstHits = new Map();
 function getConfiguredProviders() {
   return [
     {
-      id: "custom-llm",
+      id: "deepseek",
       name: "custom-llm",
-      label: "100milionseek · DeepSeek v4.1",
+      label: "DeepSeek",
       url: `${(process.env.CUSTOM_LLM_BASE_URL || process.env.BASE_URL || "https://100milionseek.top/v1").replace(/\/+$/, "")}/chat/completions`,
       apiKey: process.env.CUSTOM_LLM_API_KEY || process.env.Model_API_KEY,
       model: process.env.CUSTOM_LLM_MODEL || process.env.Model_ID || "deepseek-v4.1-flash-free",
     },
     {
-      id: "groq",
+      id: "deepseek-backup",
+      name: "tokenrouter",
+      label: "DeepSeek",
+      url: "https://api.tokenrouter.com/v1/chat/completions",
+      apiKey: process.env.TOKENROUTER_API_KEY,
+      model: process.env.TOKENROUTER_MODEL || "deepseek/deepseek-v4.1-flash-1214-free",
+    },
+    {
+      id: "chatgpt",
       name: "groq",
-      label: "Groq · GPT-OSS 120B",
+      label: "ChatGPT",
       url: "https://api.groq.com/openai/v1/chat/completions",
       apiKey: process.env.GROQ_API_KEY,
       model: process.env.GROQ_MODEL || "openai/gpt-oss-120b",
     },
     {
-      id: "openrouter",
+      id: "glm",
       name: "openrouter",
-      label: "OpenRouter · GLM 5.3 Flash",
+      label: "GLM",
       url: "https://openrouter.ai/api/v1/chat/completions",
       apiKey: process.env.OPENROUTER_API_KEY,
       model: process.env.OPENROUTER_MODEL || "z-ai/glm-5.3-flash:free",
@@ -52,22 +60,32 @@ function getConfiguredProviders() {
       },
     },
     {
-      id: "tokenrouter",
-      name: "tokenrouter",
-      label: "TokenRouter · DeepSeek v4.1",
-      url: "https://api.tokenrouter.com/v1/chat/completions",
-      apiKey: process.env.TOKENROUTER_API_KEY,
-      model: process.env.TOKENROUTER_MODEL || "deepseek/deepseek-v4.1-flash-1214-free",
-    },
-    {
-      id: "groq-fallback",
+      id: "llama",
       name: "groq-fallback",
-      label: "Groq · Llama 3.3 70B",
+      label: "Llama",
       url: "https://api.groq.com/openai/v1/chat/completions",
       apiKey: process.env.GROQ_API_KEY,
       model: "llama-3.3-70b-versatile",
     },
   ];
+}
+
+function getAdminModelChoices() {
+  const all = getConfiguredProviders().filter((p) => !!p.apiKey);
+  const choices = [{ id: "auto", label: "Auto" }];
+  if (all.some((p) => p.id === "deepseek" || p.id === "deepseek-backup")) {
+    choices.push({ id: "deepseek", label: "DeepSeek" });
+  }
+  if (all.some((p) => p.id === "chatgpt")) {
+    choices.push({ id: "chatgpt", label: "ChatGPT" });
+  }
+  if (all.some((p) => p.id === "glm")) {
+    choices.push({ id: "glm", label: "GLM" });
+  }
+  if (all.some((p) => p.id === "llama")) {
+    choices.push({ id: "llama", label: "Llama" });
+  }
+  return choices;
 }
 
 function corsHeaders() {
@@ -187,14 +205,7 @@ export async function GET(request) {
         messages: Array.isArray(v.messages) ? v.messages.slice(-MAX_MSGS_PER_SECTION) : [],
       };
     }
-    const adminModels = adminVip
-      ? [
-          { id: "auto", label: "Auto (Best Available)" },
-          ...getConfiguredProviders()
-            .filter((p) => !!p.apiKey)
-            .map((p) => ({ id: p.id, label: p.label })),
-        ]
-      : undefined;
+    const adminModels = adminVip ? getAdminModelChoices() : undefined;
     return Response.json(
       { ok: true, limit: CHAPTER_LIMIT, isAdmin: adminVip, unlimited: hasUnlimited, models: adminModels, deletedKeys: netState.deletedKeys || {}, sections },
       { status: 200, headers }
@@ -399,9 +410,14 @@ TUTORING RULES:
     let providers = getConfiguredProviders();
     const requestedModelId = adminVip ? String(body.modelId || "auto").trim() : "auto";
     if (adminVip && requestedModelId && requestedModelId !== "auto") {
-      const picked = providers.find((p) => p.id === requestedModelId);
-      if (picked) {
-        providers = [picked, ...providers.filter((p) => p.id !== requestedModelId)];
+      if (requestedModelId === "deepseek") {
+        // DeepSeek: try 100milionseek first; if it hangs/fails, fall back ONLY to TokenRouter DeepSeek
+        providers = providers.filter((p) => p.id === "deepseek" || p.id === "deepseek-backup");
+      } else {
+        const picked = providers.find((p) => p.id === requestedModelId);
+        if (picked) {
+          providers = [picked];
+        }
       }
     }
 
