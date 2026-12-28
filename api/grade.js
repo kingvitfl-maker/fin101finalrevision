@@ -77,9 +77,6 @@ async function callOpenAICompatible({ name, url, apiKey, model, extraHeaders, sy
     }
     const data = await res.json();
     const content = data?.choices?.[0]?.message?.content;
-    if (/[\u3400-\u9FFF\uF900-\uFAFF]/.test(String(content || ""))) {
-      throw new Error(`${name}: CJK character leak detected`);
-    }
     const parsed = extractJsonObject(content);
     if (!parsed || typeof parsed.score !== "number") {
       throw new Error(`${name}: invalid JSON response`);

@@ -89,9 +89,6 @@ async function callProvider({ name, url, apiKey, model, extraHeaders, messages, 
     const raw = data?.choices?.[0]?.message?.content || "";
     const cleaned = raw.replace(/<think>[\s\S]*?<\/think>/gi, "").trim();
     if (!cleaned) throw new Error(`${name}: empty response`);
-    if (/[\u3400-\u9FFF\uF900-\uFAFF]/.test(cleaned)) {
-      throw new Error(`${name}: CJK character leak detected`);
-    }
     return cleaned;
   } finally {
     clearTimeout(timer);
