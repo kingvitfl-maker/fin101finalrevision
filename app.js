@@ -1688,10 +1688,13 @@
         const maxScroll = Math.max(0, document.documentElement.scrollHeight - window.innerHeight);
         if (y < 48 || (maxScroll > 120 && y >= maxScroll - 24)) {
           dock.classList.remove("dock-hidden");
+          document.body.classList.remove("dock-is-hidden");
         } else if (dy > 8) {
           dock.classList.add("dock-hidden");
+          document.body.classList.add("dock-is-hidden");
         } else if (dy < -6) {
           dock.classList.remove("dock-hidden");
+          document.body.classList.remove("dock-is-hidden");
         }
         _dockLastScrollY = y;
       });
@@ -1710,6 +1713,7 @@
     dock.dataset.mode = mode;
     dock.setAttribute("aria-label", ariaLabel);
     dock.classList.remove("dock-hidden");
+    document.body.classList.remove("dock-is-hidden");
     _dockLastScrollY = window.scrollY || 0;
     document.body.classList.add("has-quiz-dock");
     return dock;
@@ -2783,7 +2787,7 @@
     fab.id = "aiTutorFab";
     fab.className = "ai-tutor-fab";
     fab.type = "button";
-    fab.innerHTML = `<span class="ai-gpt-ico">${CHATGPT_SVG}</span><span>Ask ChatGPT</span><span class="ai-tutor-fab-badge" id="aiFabBadge">10/10</span>`;
+    fab.innerHTML = `<span class="ai-gpt-ico">${CHATGPT_SVG}</span><span class="ai-fab-lbl">ChatGPT</span><span class="ai-tutor-fab-badge" id="aiFabBadge">10</span>`;
     document.body.appendChild(fab);
 
     const bd = document.createElement("div");
@@ -2969,7 +2973,7 @@
     const badge = document.getElementById("aiFabBadge");
     if (badge) {
       const curPageRem = getSectionChatData(pageCtx.sectionKey).remaining;
-      badge.textContent = `${curPageRem}/${AI_CHAT_LIMIT}`;
+      badge.textContent = `${curPageRem}`;
       badge.className = "ai-tutor-fab-badge" + (curPageRem === 0 ? " empty" : curPageRem <= 3 ? " low" : "");
     }
     const ctxPill = document.getElementById("aiCtxPill");
