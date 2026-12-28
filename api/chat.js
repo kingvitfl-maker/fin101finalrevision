@@ -89,6 +89,9 @@ async function callProvider({ name, url, apiKey, model, extraHeaders, messages, 
     const raw = data?.choices?.[0]?.message?.content || "";
     const cleaned = raw.replace(/<think>[\s\S]*?<\/think>/gi, "").trim();
     if (!cleaned) throw new Error(`${name}: empty response`);
+    if (/[\u3400-\u9FFF\uF900-\uFAFF]/.test(cleaned)) {
+      throw new Error(`${name}: CJK character leak detected`);
+    }
     return cleaned;
   } finally {
     clearTimeout(timer);
@@ -281,7 +284,7 @@ ${pageContext || "General FIN101 Microeconomics study hub."}
 
 TUTORING RULES:
 - Directly explain whatever part of THIS page/chapter the student is confused about!
-- Language: If the student writes in Arabic (or asks in Egyptian Arabic), explain warmly in clear Egyptian Arabic while keeping the official English exam terms in parentheses (e.g., Demand Curve, Equilibrium Price P*, Midpoint PED). If the student writes in English, reply in crisp, clear English.
+- Language: If the student writes in Arabic (or asks in Egyptian Arabic), explain warmly in clear Egyptian Arabic while keeping the official English exam terms in parentheses (e.g., Demand Curve, Equilibrium Price P*, Midpoint PED). If the student writes in English, reply in crisp, clear English. NEVER output any Chinese, Japanese, or Korean characters under any circumstances — ONLY clean Arabic and English!
 - FORMATTING (VERY IMPORTANT):
   * NEVER use Markdown pipe tables (no "| ... |" and no "|---|---|" lines!) and NEVER use "---" divider lines.
   * Write like a friendly human tutor in a narrow chat window: short bold section headings + clean bullet points or numbered points (1., 2., 3.).

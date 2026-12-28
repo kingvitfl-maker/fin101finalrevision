@@ -77,6 +77,9 @@ async function callOpenAICompatible({ name, url, apiKey, model, extraHeaders, sy
     }
     const data = await res.json();
     const content = data?.choices?.[0]?.message?.content;
+    if (/[\u3400-\u9FFF\uF900-\uFAFF]/.test(String(content || ""))) {
+      throw new Error(`${name}: CJK character leak detected`);
+    }
     const parsed = extractJsonObject(content);
     if (!parsed || typeof parsed.score !== "number") {
       throw new Error(`${name}: invalid JSON response`);
@@ -215,7 +218,7 @@ Teaching & Grading Rules:
 - For "Show Graphically" questions: grade 50% on naming the exact curve/price-control & shift direction, and 50% on the exact effect on Equilibrium Price (P*) and Quantity (Q*) (including "uncertain" when simultaneous shifts conflict). Explain the real-world intuition clearly (how buyers/sellers react and why shortage/surplus moves P* and Q*).
 - For Production/Cost Tables & Elasticity questions: show the exact formula, plug in every number step-by-step, state the final values, and explain the classification/rule.
 - ALWAYS fill in "correctAnswer" with the complete, clean, ready-to-write exam answer (including all key numbers, curve shifts, and P*/Q* conclusions).
-- Write ALL formulas and math in clean plain text using Unicode symbols (×, ÷, Δ, →, ⇒, −, |PED| > 1). NEVER use LaTeX commands like \frac, \text, \[, \], or $...$.
+- Write ALL formulas and math in clean plain text using Unicode symbols (×, ÷, Δ, →, ⇒, −, |PED| > 1). NEVER use LaTeX commands like \frac, \text, \[, \], or $...$. NEVER output any Chinese/Japanese/Korean characters — use ONLY clean English and Arabic.
 
 Respond with ONLY a valid JSON object matching this exact schema (no markdown fences, no extra text outside JSON; use \\n for line breaks inside strings):
 {

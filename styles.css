@@ -2653,7 +2653,7 @@ body.sidebar-collapsed .quiz-bottom-bar {
 .ai-msg.assistant.rtl .ai-chat-ol li {
   direction: rtl;
   text-align: right;
-  unicode-bidi: plaintext;
+  unicode-bidi: embed;
 }
 .ai-msg.assistant.rtl .ai-chat-ul,
 .ai-msg.assistant.rtl .ai-chat-ol {
