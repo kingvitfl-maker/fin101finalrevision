@@ -3427,6 +3427,7 @@
   let aiHasUnlimited = false;
   let aiAdminModels = [];
   let aiSelectedModel = localStorage.getItem("fin101_admin_model") || "auto";
+  let aiEditingMsgIdx = null;
 
   function syncAiTutorUI(forceScrollBottom = false) {
     ensureAiTutorDom();
@@ -3582,7 +3583,7 @@
     if (!msgsEl) return;
 
     const lastMsg = entry.messages[entry.messages.length - 1];
-    const chatSig = `${activeKey}|${activeTitle}|${entry.messages.length}|${lastMsg ? `${lastMsg.role}:${String(lastMsg.content || "").length}` : ""}|${aiChatSending ? 1 : 0}`;
+    const chatSig = `${activeKey}|${activeTitle}|${entry.messages.length}|${lastMsg ? `${lastMsg.role}:${String(lastMsg.content || "").length}` : ""}|${aiChatSending ? 1 : 0}|${aiIsAdmin ? 1 : 0}`;
     if (chatSig === _lastRenderedChatSig && !forceScrollBottom) {
       return;
     }
@@ -3627,6 +3628,11 @@
             <div class="ai-user-turn">
               <div class="ai-msg user ${isAr ? "rtl" : ""}" dir="${isAr ? "rtl" : "ltr"}">${escapeHtml(m.content || "")}</div>
               <div class="ai-msg-actions user-actions">
+                ${aiIsAdmin ? `
+                <button class="ai-copy-btn" type="button" data-edit-idx="${idx}" title="Edit & re-ask (Admin only)">
+                  <svg width="12.5" height="12.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg>
+                  <span>Edit</span>
+                </button>` : ""}
                 <button class="ai-copy-btn" type="button" data-copy-idx="${idx}" title="Copy message">
                   <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
                   <span>Copy</span>
@@ -3647,6 +3653,28 @@
             </div>
           </div>`;
       }).join("");
+      msgsEl.querySelectorAll("[data-edit-idx]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          if (!aiIsAdmin || aiChatSending) return;
+          const idx = Number(btn.dataset.editIdx);
+          const msg = entry.messages[idx];
+          if (!msg || !msg.content) return;
+          aiEditingMsgIdx = idx;
+          const inp = document.getElementById("aiChatInput");
+          if (inp) {
+            inp.value = msg.content;
+            inp.dir = /[\u0600-\u06FF]/.test(msg.content) ? "rtl" : "ltr";
+            inp.style.height = "auto";
+            inp.style.height = Math.min(window.innerWidth <= 640 ? 102 : 124, Math.max(36, inp.scrollHeight)) + "px";
+            inp.focus();
+            inp.setSelectionRange(inp.value.length, inp.value.length);
+            const sBtn = document.getElementById("aiChatSendBtn");
+            if (sBtn) sBtn.disabled = false;
+          }
+          const note = document.getElementById("aiNoteTxt");
+          if (note) note.textContent = "Editing your question · Press Send to re-ask";
+        });
+      });
       msgsEl.querySelectorAll("[data-copy-idx]").forEach((btn) => {
         btn.addEventListener("click", async () => {
           const msg = entry.messages[Number(btn.dataset.copyIdx)];
@@ -3707,6 +3735,10 @@
     }
 
     const targetTitle = (aiSelectedSectionKey && entry.title) ? entry.title : pageCtx.pageTitle;
+    if (aiIsAdmin && typeof aiEditingMsgIdx === "number" && aiEditingMsgIdx >= 0 && aiEditingMsgIdx < entry.messages.length) {
+      entry.messages = entry.messages.slice(0, aiEditingMsgIdx);
+    }
+    aiEditingMsgIdx = null;
     const historyPayload = entry.messages.slice(-4).map((m) => ({ role: m.role, content: m.content }));
     const delMap = loadDeletedChatMap();
     if (delMap[targetKey]) {
@@ -4120,8 +4152,19 @@
         if (!quote) return;
         ensureAiTutorDom();
         if (window._fin101OpenAiDrawer) window._fin101OpenAiDrawer(false);
-        const promptText = `Explain this clearly:\n"${quote}"`;
-        setTimeout(() => sendAiChatQuestion(promptText), 80);
+        setTimeout(() => {
+          const inp = document.getElementById("aiChatInput");
+          if (!inp) return;
+          const quoted = `"${quote}"\n`;
+          inp.value = inp.value.trim() ? `${inp.value.trim()}\n${quoted}` : quoted;
+          inp.dir = /[\u0600-\u06FF]/.test(inp.value) ? "rtl" : "ltr";
+          inp.style.height = "auto";
+          inp.style.height = Math.min(window.innerWidth <= 640 ? 102 : 124, Math.max(36, inp.scrollHeight)) + "px";
+          inp.focus();
+          inp.setSelectionRange(inp.value.length, inp.value.length);
+          const sBtn = document.getElementById("aiChatSendBtn");
+          if (sBtn) sBtn.disabled = aiChatSending || inp.disabled || !inp.value.trim();
+        }, 90);
       };
       pop.addEventListener("mousedown", (e) => e.preventDefault());
       pop.addEventListener("pointerdown", (e) => {
