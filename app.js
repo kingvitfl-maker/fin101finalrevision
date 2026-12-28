@@ -2721,6 +2721,8 @@
   const AI_CHAT_DAY_MS = 24 * 60 * 60 * 1000;
   let aiChatOpen = false;
   let aiChatSending = false;
+  let aiHistoryOpen = false;
+  let aiSelectedSectionKey = null; // null = follow current page automatically
 
   function loadAiChatStore() {
     try {
@@ -2805,11 +2807,13 @@
           </div>
           <div class="ai-drawer-head-btns">
             <span class="ai-quota-pill" id="aiQuotaPill">10/10</span>
+            <button class="ai-drawer-icon-btn" id="aiHistoryBtn" type="button" title="Your past chats">☰</button>
             <button class="ai-drawer-icon-btn" id="aiClearChatBtn" type="button" title="New chat">↺</button>
             <button class="ai-drawer-icon-btn" id="aiCloseDrawerBtn" type="button" title="Close">×</button>
           </div>
         </div>
       </div>
+      <div class="ai-history-panel hidden" id="aiHistoryPanel"></div>
       <div class="ai-drawer-msgs" id="aiDrawerMsgs"></div>
       <form class="ai-drawer-form" id="aiChatForm">
         <div class="ai-composer">
@@ -2840,12 +2844,19 @@
       if (e.key === "Escape" && aiChatOpen) setDrawerOpen(false);
     });
 
+    document.getElementById("aiHistoryBtn").addEventListener("click", () => {
+      aiHistoryOpen = !aiHistoryOpen;
+      syncAiTutorUI();
+    });
+
     document.getElementById("aiClearChatBtn").addEventListener("click", () => {
       const ctx = getCurrentTutorContext();
-      const { store, entry } = getSectionChatData(ctx.sectionKey);
+      const targetKey = aiSelectedSectionKey || ctx.sectionKey;
+      const { store, entry } = getSectionChatData(targetKey);
       entry.messages = [];
-      store[ctx.sectionKey] = entry;
+      store[targetKey] = entry;
       saveAiChatStore(store);
+      aiHistoryOpen = false;
       syncAiTutorUI();
     });
 
@@ -2946,20 +2957,75 @@
 
   function syncAiTutorUI() {
     ensureAiTutorDom();
-    const ctx = getCurrentTutorContext();
-    const { entry, remaining } = getSectionChatData(ctx.sectionKey);
+    const pageCtx = getCurrentTutorContext();
+    const activeKey = aiSelectedSectionKey || pageCtx.sectionKey;
+    const { store, entry, remaining } = getSectionChatData(activeKey);
+    const activeTitle = (aiSelectedSectionKey && entry.title) ? entry.title : pageCtx.pageTitle;
 
     const badge = document.getElementById("aiFabBadge");
     if (badge) {
-      badge.textContent = `${remaining}/${AI_CHAT_LIMIT}`;
-      badge.className = "ai-tutor-fab-badge" + (remaining === 0 ? " empty" : remaining <= 3 ? " low" : "");
+      const curPageRem = getSectionChatData(pageCtx.sectionKey).remaining;
+      badge.textContent = `${curPageRem}/${AI_CHAT_LIMIT}`;
+      badge.className = "ai-tutor-fab-badge" + (curPageRem === 0 ? " empty" : curPageRem <= 3 ? " low" : "");
     }
     const ctxPill = document.getElementById("aiCtxPill");
-    if (ctxPill) ctxPill.textContent = ctx.pageTitle;
+    if (ctxPill) ctxPill.textContent = activeTitle;
     const qPill = document.getElementById("aiQuotaPill");
     if (qPill) {
       qPill.textContent = `${remaining}/${AI_CHAT_LIMIT}`;
       qPill.className = "ai-quota-pill" + (remaining === 0 ? " empty" : remaining <= 3 ? " low" : "");
+    }
+
+    const histBtn = document.getElementById("aiHistoryBtn");
+    if (histBtn) histBtn.classList.toggle("active", aiHistoryOpen);
+
+    // Render Past Chats History Panel
+    const histPanel = document.getElementById("aiHistoryPanel");
+    if (histPanel) {
+      histPanel.classList.toggle("hidden", !aiHistoryOpen);
+      if (aiHistoryOpen) {
+        const chats = Object.entries(store)
+          .filter(([, v]) => v && Array.isArray(v.messages) && v.messages.length > 0)
+          .sort((a, b) => (b[1].updatedAt || 0) - (a[1].updatedAt || 0));
+
+        histPanel.innerHTML = `
+          <div class="ai-hist-head">
+            <span>💬 Your Chats (${chats.length})</span>
+            ${aiSelectedSectionKey && aiSelectedSectionKey !== pageCtx.sectionKey ? `<button class="ai-hist-cur-btn" id="aiBackToPageChatBtn" type="button">Current Page</button>` : ""}
+          </div>
+          ${!chats.length
+            ? `<div class="ai-hist-empty">No past chats yet — ask ChatGPT anything to start!</div>`
+            : `<div class="ai-hist-list">${chats.map(([k, v]) => {
+                const lastUser = [...v.messages].reverse().find((m) => m.role === "user") || v.messages[v.messages.length - 1];
+                const preview = (lastUser?.content || "").replace(/\s+/g, " ").slice(0, 62);
+                const title = v.title || k.toUpperCase();
+                const isAct = k === activeKey;
+                return `
+                  <button class="ai-hist-item ${isAct ? "active" : ""}" data-hkey="${escapeHtml(k)}" type="button">
+                    <div class="ai-hist-top">
+                      <strong>${escapeHtml(title)}</strong>
+                      <span>${v.messages.length} msgs</span>
+                    </div>
+                    <div class="ai-hist-prev">${escapeHtml(preview)}</div>
+                  </button>`;
+              }).join("")}</div>`}`;
+
+        const curBtn = document.getElementById("aiBackToPageChatBtn");
+        if (curBtn) {
+          curBtn.addEventListener("click", () => {
+            aiSelectedSectionKey = null;
+            aiHistoryOpen = false;
+            syncAiTutorUI();
+          });
+        }
+        histPanel.querySelectorAll("[data-hkey]").forEach((btn) => {
+          btn.addEventListener("click", () => {
+            aiSelectedSectionKey = btn.dataset.hkey === pageCtx.sectionKey ? null : btn.dataset.hkey;
+            aiHistoryOpen = false;
+            syncAiTutorUI();
+          });
+        });
+      }
     }
 
     const inputEl = document.getElementById("aiChatInput");
@@ -2986,7 +3052,7 @@
         <div class="ai-welcome">
           <div class="ai-welcome-logo">${CHATGPT_SVG}</div>
           <div class="ai-welcome-title">How can I help you study?</div>
-          <div class="ai-welcome-sub">Currently reading <strong>${escapeHtml(ctx.pageTitle)}</strong></div>
+          <div class="ai-welcome-sub">Currently reading <strong>${escapeHtml(activeTitle)}</strong></div>
           <div class="ai-welcome-cards">
             <button class="ai-prompt-card" type="button" data-ask="Explain this page simply in clear bullet points.">
               <span class="ai-pc-ico">✨</span>
@@ -3032,8 +3098,9 @@
   async function sendAiChatQuestion(rawText) {
     const q = String(rawText || "").trim();
     if (!q || aiChatSending) return;
-    const ctx = getCurrentTutorContext();
-    const { store, entry, remaining } = getSectionChatData(ctx.sectionKey);
+    const pageCtx = getCurrentTutorContext();
+    const targetKey = aiSelectedSectionKey || pageCtx.sectionKey;
+    const { store, entry, remaining } = getSectionChatData(targetKey);
     if (remaining <= 0) {
       syncAiTutorUI();
       return;
@@ -3045,11 +3112,15 @@
       inputEl.style.height = "auto";
     }
 
+    const targetTitle = (aiSelectedSectionKey && entry.title) ? entry.title : pageCtx.pageTitle;
     const historyPayload = entry.messages.slice(-4).map((m) => ({ role: m.role, content: m.content }));
+    entry.title = targetTitle;
+    entry.updatedAt = Date.now();
     entry.messages.push({ role: "user", content: q });
-    store[ctx.sectionKey] = entry;
+    store[targetKey] = entry;
     saveAiChatStore(store);
 
+    aiHistoryOpen = false;
     aiChatSending = true;
     syncAiTutorUI();
 
@@ -3058,15 +3129,17 @@
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          sectionKey: ctx.sectionKey,
-          pageTitle: ctx.pageTitle,
-          pageContext: ctx.pageContext,
+          sectionKey: targetKey,
+          pageTitle: targetTitle,
+          pageContext: targetKey === pageCtx.sectionKey ? pageCtx.pageContext : targetTitle,
           question: q,
           history: historyPayload,
         }),
       });
       const data = await res.json().catch(() => ({}));
-      const fresh = getSectionChatData(ctx.sectionKey);
+      const fresh = getSectionChatData(targetKey);
+      fresh.entry.title = targetTitle;
+      fresh.entry.updatedAt = Date.now();
       if (!res.ok) {
         if (typeof data.remaining === "number") {
           fresh.entry.used = Math.max(fresh.entry.used || 0, AI_CHAT_LIMIT - data.remaining);
@@ -3082,18 +3155,18 @@
         fresh.entry.messages.push({
           role: "assistant",
           content: data.reply || "Here's an explanation of this topic.",
-          provider: data.provider || "ai",
+          provider: "ChatGPT",
         });
       }
-      fresh.store[ctx.sectionKey] = fresh.entry;
+      fresh.store[targetKey] = fresh.entry;
       saveAiChatStore(fresh.store);
     } catch {
-      const fresh = getSectionChatData(ctx.sectionKey);
+      const fresh = getSectionChatData(targetKey);
       fresh.entry.messages.push({
         role: "assistant",
         content: "⚠️ Connection error — please check your internet and try again.",
       });
-      fresh.store[ctx.sectionKey] = fresh.entry;
+      fresh.store[targetKey] = fresh.entry;
       saveAiChatStore(fresh.store);
     } finally {
       aiChatSending = false;
