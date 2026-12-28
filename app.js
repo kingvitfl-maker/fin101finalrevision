@@ -1671,16 +1671,69 @@
   let _dockScrollBound = false;
   let _dockLastScrollY = 0;
 
+  function syncFixedBottomGap() {
+    if (window.innerWidth > 960) {
+      document.documentElement.style.setProperty("--vv-bottom-gap", "0px");
+      return;
+    }
+    let probe = document.getElementById("vvBottomProbe");
+    if (!probe) {
+      probe = document.createElement("div");
+      probe.id = "vvBottomProbe";
+      probe.setAttribute("aria-hidden", "true");
+      probe.style.cssText = "position:fixed;left:0;bottom:0;width:1px;height:1px;pointer-events:none;visibility:hidden;z-index:-1;";
+      document.body.appendChild(probe);
+    }
+    let dvhProbe = document.getElementById("vvDvhProbe");
+    if (!dvhProbe) {
+      dvhProbe = document.createElement("div");
+      dvhProbe.id = "vvDvhProbe";
+      dvhProbe.setAttribute("aria-hidden", "true");
+      dvhProbe.style.cssText = "position:fixed;left:0;top:0;width:1px;height:100dvh;pointer-events:none;visibility:hidden;z-index:-1;";
+      document.body.appendChild(dvhProbe);
+    }
+    let svhProbe = document.getElementById("vvSvhProbe");
+    if (!svhProbe) {
+      svhProbe = document.createElement("div");
+      svhProbe.id = "vvSvhProbe";
+      svhProbe.setAttribute("aria-hidden", "true");
+      svhProbe.style.cssText = "position:fixed;left:0;top:0;width:1px;height:100svh;pointer-events:none;visibility:hidden;z-index:-1;";
+      document.body.appendChild(svhProbe);
+    }
+    const probeBottom = probe.getBoundingClientRect().bottom;
+    const dvhH = dvhProbe.getBoundingClientRect().height || window.innerHeight;
+    const svhH = svhProbe.getBoundingClientRect().height || dvhH;
+    const vv = window.visualViewport;
+    const vvBottom = vv ? (vv.offsetTop + vv.height) : window.innerHeight;
+    const atTop = (window.scrollY || 0) < 48;
+    const visibleBottom = atTop
+      ? Math.min(window.innerHeight || dvhH, dvhH, svhH, vvBottom)
+      : Math.min(window.innerHeight || dvhH, dvhH, vvBottom);
+    const rawGap = Math.max(0, Math.round(probeBottom - visibleBottom));
+    // Compensate collapsible mobile browser bottom toolbars (0..150px); ignore virtual keyboard (>150px)
+    const toolbarGap = rawGap <= 150 ? rawGap : 0;
+    document.documentElement.style.setProperty("--vv-bottom-gap", toolbarGap + "px");
+  }
+
   function bindBottomBarScrollAutoHide() {
     if (_dockScrollBound) return;
     _dockScrollBound = true;
     _dockLastScrollY = window.scrollY || 0;
+    syncFixedBottomGap();
+    setTimeout(syncFixedBottomGap, 250);
+    window.addEventListener("resize", syncFixedBottomGap, { passive: true });
+    window.addEventListener("orientationchange", () => setTimeout(syncFixedBottomGap, 220), { passive: true });
+    if (window.visualViewport) {
+      window.visualViewport.addEventListener("resize", syncFixedBottomGap, { passive: true });
+      window.visualViewport.addEventListener("scroll", syncFixedBottomGap, { passive: true });
+    }
     let ticking = false;
     window.addEventListener("scroll", () => {
       if (ticking) return;
       ticking = true;
       requestAnimationFrame(() => {
         ticking = false;
+        syncFixedBottomGap();
         const dock = document.getElementById("quizBottomBar");
         if (!dock) return;
         const y = Math.max(0, window.scrollY || 0);
