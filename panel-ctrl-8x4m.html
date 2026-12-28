@@ -3,12 +3,13 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>FIN101 Admin Dashboard — Live Analytics, ChatGPT &amp; IP Control</title>
+  <title>FIN101 Control Center — Live Analytics, ChatGPT &amp; IP Control</title>
   <meta name="robots" content="noindex, nofollow" />
   <meta name="theme-color" content="#000000" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Readex+Pro:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <script src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit" async defer></script>
   <style>
     :root {
       --bg: #000000;
@@ -38,7 +39,7 @@
       line-height: 1.5;
     }
     .wrap {
-      max-width: 1260px;
+      max-width: 1280px;
       margin: 0 auto;
       padding: 24px 18px 64px;
     }
@@ -105,18 +106,21 @@
       transition: all 0.15s ease;
     }
     .btn:hover { border-color: rgba(96,165,250,0.5); background: #1D212C; }
+    .btn:disabled { opacity: 0.5; cursor: not-allowed; }
     .btn-primary { background: #2563EB; border-color: #60A5FA; color: #FFFFFF; }
     .btn-primary:hover { background: #1D4ED8; }
     .btn-danger { background: var(--coral-soft); border-color: rgba(248, 113, 113, 0.45); color: #FCA5A5; }
     .btn-danger:hover { background: rgba(248, 113, 113, 0.24); }
+    .btn-ghost-del { background: rgba(255, 255, 255, 0.05); border-color: rgba(255, 255, 255, 0.14); color: #CBD5E1; }
+    .btn-ghost-del:hover { background: var(--coral-soft); border-color: rgba(248, 113, 113, 0.45); color: #FCA5A5; }
     .btn-ok { background: var(--sage-soft); border-color: rgba(52, 211, 153, 0.45); color: var(--sage); }
     .btn-ok:hover { background: rgba(52, 211, 153, 0.22); }
-    .btn-sm { padding: 5px 10px; font-size: 11.5px; border-radius: 8px; }
+    .btn-sm { padding: 5px 9px; font-size: 11.2px; border-radius: 8px; }
     .btn.active { border-color: var(--accent); background: var(--accent-soft); color: #93C5FD; }
 
     .login-card {
-      max-width: 420px;
-      margin: 90px auto;
+      max-width: 430px;
+      margin: 72px auto;
       padding: 28px 24px;
       border-radius: 18px;
       background: var(--surface);
@@ -125,6 +129,19 @@
     }
     .login-card h2 { font-size: 19px; color: var(--text-strong); margin-bottom: 6px; }
     .login-card p { font-size: 13px; color: var(--muted); margin-bottom: 16px; }
+    .cf-box {
+      margin: 14px 0 6px;
+      min-height: 66px;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+    }
+    .cf-shield-note {
+      font-size: 11px;
+      color: var(--muted);
+      text-align: center;
+      margin-top: 10px;
+    }
     .input {
       width: 100%;
       padding: 10px 13px;
@@ -136,7 +153,7 @@
       outline: none;
     }
     .input:focus { border-color: var(--accent); }
-    .err-msg { color: #FCA5A5; font-size: 12.5px; margin-top: 8px; min-height: 18px; }
+    .err-msg { color: #FCA5A5; font-size: 12.5px; margin-top: 8px; min-height: 18px; text-align: center; }
 
     .kpi-grid {
       display: grid;
@@ -153,7 +170,6 @@
     .kpi-lbl { font-size: 11.5px; color: var(--muted); margin-bottom: 4px; display: flex; justify-content: space-between; align-items: center; }
     .kpi-val { font-size: 24px; font-weight: 700; color: var(--text-strong); font-variant-numeric: tabular-nums; }
     .kpi-sub { font-size: 11px; color: var(--muted); margin-top: 3px; }
-    .kpi-val.ip-val { font-size: 15px; font-family: ui-monospace, monospace; color: var(--accent); padding-top: 4px; }
     .kpi.live { border-color: rgba(52, 211, 153, 0.35); background: linear-gradient(180deg, rgba(52,211,153,0.08), var(--surface)); }
     .kpi.live .kpi-val { color: var(--sage); }
     .kpi.chat { border-color: rgba(167, 139, 250, 0.32); }
@@ -189,6 +205,7 @@
     }
     th { font-size: 10.8px; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); white-space: nowrap; }
     td.mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; color: var(--text-strong); font-weight: 600; white-space: nowrap; }
+    .row-actions { display: flex; gap: 6px; align-items: center; flex-wrap: nowrap; }
     .pill {
       display: inline-flex;
       align-items: center;
@@ -228,15 +245,17 @@
 </head>
 <body>
   <div class="wrap">
-    <!-- LOGIN VIEW -->
+    <!-- LOGIN VIEW (PROTECTED BY CLOUDFLARE TURNSTILE) -->
     <section id="loginView" class="login-card">
-      <h2>🔒 FIN101 Admin Dashboard</h2>
-      <p>Enter your Admin Password to view live active tabs, ChatGPT analytics, time on site, and IP controls.</p>
+      <h2>🛡️ FIN101 Control Center</h2>
+      <p>Verify you are human with Cloudflare Turnstile and enter your Password to unlock live controls.</p>
       <form id="loginForm">
-        <input type="password" id="adminKeyInput" class="input" placeholder="Enter Admin Password..." autocomplete="current-password" required />
+        <input type="password" id="adminKeyInput" class="input" placeholder="Enter Password..." autocomplete="current-password" required />
+        <div class="cf-box" id="turnstileBox"></div>
         <div id="loginErr" class="err-msg"></div>
-        <button type="submit" class="btn btn-primary" style="width:100%;margin-top:10px;padding:10px;">Unlock Dashboard</button>
+        <button type="submit" id="unlockBtn" class="btn btn-primary" style="width:100%;margin-top:8px;padding:11px;">Unlock Control Center</button>
       </form>
+      <div class="cf-shield-note">Protected by Cloudflare Turnstile Bot Verification</div>
       <div style="margin-top:14px;text-align:center;">
         <a href="/" style="color:var(--muted);font-size:12px;text-decoration:none;">← Back to FIN101 Study Hub</a>
       </div>
@@ -249,14 +268,14 @@
           <div class="brand-mark">F1</div>
           <div>
             <h1>FIN101 Control Center <span class="live-badge"><span class="live-dot"></span> LIVE</span></h1>
-            <p id="lastUpdatedTxt">Live analytics · Private Vercel Blob storage</p>
+            <p id="lastUpdatedTxt">Live analytics · Protected by Cloudflare Turnstile</p>
           </div>
         </div>
         <div class="actions">
           <button class="btn active" id="autoRefreshBtn" type="button" title="Auto-refresh every 15s">⚡ Auto-Live: ON</button>
           <a href="/" class="btn" style="text-decoration:none;">← Open Site</a>
           <button class="btn btn-primary" id="refreshBtn" type="button">↻ Refresh</button>
-          <button class="btn btn-danger" id="clearLogsBtn" type="button">Clear Logs</button>
+          <button class="btn btn-danger" id="clearLogsBtn" type="button">Clear All</button>
           <button class="btn" id="logoutBtn" type="button">Logout</button>
         </div>
       </header>
@@ -344,7 +363,7 @@
                 <th>ChatGPT Usage</th>
                 <th>Quiz Score</th>
                 <th>Last Seen</th>
-                <th>Action</th>
+                <th>Actions</th>
               </tr>
             </thead>
             <tbody id="visitorsTbody">
@@ -382,17 +401,23 @@
 
   <script>
     (function () {
-      const STORAGE_KEY = "fin101_admin_key_v2";
-      let adminKey = sessionStorage.getItem(STORAGE_KEY) || "";
+      const API_URL = "/api/panel-ctrl-8x4m";
+      const TURNSTILE_SITEKEY = "0x4AAAAAAHE2ZPESyoHqQXWt";
+      const SESSION_KEY = "fin101_ctrl_session_v1";
+
+      let sessionToken = sessionStorage.getItem(SESSION_KEY) || "";
       let latestData = null;
       let activeFilter = "all";
       let autoLive = true;
       let liveTimer = null;
+      let tsWidgetId = null;
+      let tsToken = "";
 
       const loginView = document.getElementById("loginView");
       const dashView = document.getElementById("dashView");
       const loginErr = document.getElementById("loginErr");
       const toastEl = document.getElementById("toastEl");
+      const unlockBtn = document.getElementById("unlockBtn");
 
       function showToast(msg) {
         toastEl.textContent = msg;
@@ -421,12 +446,45 @@
         return `${h}h ${remM}m`;
       }
 
+      function mountTurnstile() {
+        const box = document.getElementById("turnstileBox");
+        if (!box) return;
+        if (window.turnstile) {
+          if (tsWidgetId !== null) {
+            tsToken = "";
+            try { window.turnstile.reset(tsWidgetId); } catch {}
+            return;
+          }
+          box.innerHTML = "";
+          tsWidgetId = window.turnstile.render(box, {
+            sitekey: TURNSTILE_SITEKEY,
+            action: "panel_login",
+            theme: "dark",
+            callback: (token) => {
+              tsToken = token;
+              loginErr.textContent = "";
+            },
+            "expired-callback": () => { tsToken = ""; },
+            "error-callback": () => { tsToken = ""; },
+          });
+        } else {
+          setTimeout(mountTurnstile, 200);
+        }
+      }
+
+      function resetTurnstile() {
+        tsToken = "";
+        if (window.turnstile && tsWidgetId !== null) {
+          try { window.turnstile.reset(tsWidgetId); } catch {}
+        }
+      }
+
       async function apiCall(method, body) {
-        const res = await fetch("/api/admin", {
+        const res = await fetch(API_URL, {
           method,
           headers: {
             "Content-Type": "application/json",
-            "x-admin-key": adminKey,
+            "x-admin-session": sessionToken,
           },
           body: body ? JSON.stringify(body) : undefined,
         });
@@ -538,9 +596,12 @@
               <td>${scoreHtml}</td>
               <td style="color:var(--muted);font-size:11.5px;white-space:nowrap;">${esc(fmtTime(v.lastSeen))}</td>
               <td>
-                ${v.isBlocked
-                  ? `<button class="btn btn-ok btn-sm" data-unblock="${esc(v.ip)}">✓ Unblock</button>`
-                  : `<button class="btn btn-danger btn-sm" data-block="${esc(v.ip)}" ${isYou ? "disabled title='Cannot block your own IP'" : ""}>🚫 Block</button>`}
+                <div class="row-actions">
+                  ${v.isBlocked
+                    ? `<button class="btn btn-ok btn-sm" data-unblock="${esc(v.ip)}">✓ Unblock</button>`
+                    : `<button class="btn btn-danger btn-sm" data-block="${esc(v.ip)}" ${isYou ? "disabled title='Cannot block your own IP'" : ""}>🚫 Block</button>`}
+                  <button class="btn btn-ghost-del btn-sm" data-delete="${esc(v.ip)}" title="Delete visitor from log">🗑</button>
+                </div>
               </td>
             </tr>`;
           }).join("");
@@ -563,7 +624,7 @@
           btn.addEventListener("click", async () => {
             const ip = btn.dataset.block;
             try {
-              await apiCall("POST", { action: "block", ip, reason: "Blocked from Admin Dashboard" });
+              await apiCall("POST", { action: "block", ip, reason: "Blocked from Control Center" });
               showToast(`Blocked IP: ${ip}`);
               loadDashboard();
             } catch (err) { showToast(err.message); }
@@ -580,15 +641,37 @@
             } catch (err) { showToast(err.message); }
           });
         });
+
+        document.querySelectorAll("[data-delete]").forEach((btn) => {
+          btn.addEventListener("click", async () => {
+            const ip = btn.dataset.delete;
+            if (!confirm(`Delete visitor ${ip} from the list?`)) return;
+            try {
+              await apiCall("POST", { action: "delete_visitor", ip });
+              showToast(`Deleted visitor: ${ip}`);
+              loadDashboard();
+            } catch (err) { showToast(err.message); }
+          });
+        });
       }
 
       function restartAutoLive() {
         clearInterval(liveTimer);
-        if (autoLive && adminKey) {
+        if (autoLive && sessionToken) {
           liveTimer = setInterval(() => {
             if (document.visibilityState === "visible") loadDashboard(true);
           }, 15000);
         }
+      }
+
+      function showLogin(msg = "") {
+        sessionStorage.removeItem(SESSION_KEY);
+        sessionToken = "";
+        clearInterval(liveTimer);
+        dashView.classList.add("hidden");
+        loginView.classList.remove("hidden");
+        loginErr.textContent = msg;
+        mountTurnstile();
       }
 
       async function loadDashboard(silent = false) {
@@ -596,25 +679,54 @@
           latestData = await apiCall("GET");
           loginView.classList.add("hidden");
           dashView.classList.remove("hidden");
-          sessionStorage.setItem(STORAGE_KEY, adminKey);
           renderTables();
           restartAutoLive();
         } catch (err) {
           if (silent) return;
-          sessionStorage.removeItem(STORAGE_KEY);
-          adminKey = "";
-          clearInterval(liveTimer);
-          dashView.classList.add("hidden");
-          loginView.classList.remove("hidden");
-          loginErr.textContent = err.message || "Invalid Admin Password.";
+          showLogin(err.message || "Session expired. Please sign in again.");
         }
       }
 
-      document.getElementById("loginForm").addEventListener("submit", (e) => {
+      document.getElementById("loginForm").addEventListener("submit", async (e) => {
         e.preventDefault();
         loginErr.textContent = "";
-        adminKey = document.getElementById("adminKeyInput").value.trim();
-        loadDashboard();
+        const pwd = document.getElementById("adminKeyInput").value.trim();
+        if (!tsToken) {
+          loginErr.textContent = "Please complete the Cloudflare security check first.";
+          return;
+        }
+        unlockBtn.disabled = true;
+        unlockBtn.textContent = "Verifying...";
+        try {
+          const res = await fetch(API_URL, {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json",
+              "x-admin-key": pwd,
+            },
+            body: JSON.stringify({
+              action: "login",
+              "cf-turnstile-response": tsToken,
+            }),
+          });
+          const data = await res.json().catch(() => ({}));
+          if (!res.ok || !data.sessionToken) {
+            resetTurnstile();
+            loginErr.textContent = data.error || "Verification failed.";
+            return;
+          }
+          sessionToken = data.sessionToken;
+          sessionStorage.setItem(SESSION_KEY, sessionToken);
+          document.getElementById("adminKeyInput").value = "";
+          resetTurnstile();
+          await loadDashboard();
+        } catch {
+          resetTurnstile();
+          loginErr.textContent = "Connection error — please try again.";
+        } finally {
+          unlockBtn.disabled = false;
+          unlockBtn.textContent = "Unlock Control Center";
+        }
       });
 
       document.getElementById("refreshBtn").addEventListener("click", () => {
@@ -638,21 +750,16 @@
       });
 
       document.getElementById("clearLogsBtn").addEventListener("click", async () => {
-        if (!confirm("Reset visitor count & log? (Blocked IPs will be kept)")) return;
+        if (!confirm("Reset ALL visitors & log? (Blocked IPs will be kept)")) return;
         try {
           await apiCall("POST", { action: "clear_logs" });
-          showToast("Visitor logs cleared");
+          showToast("All visitor logs cleared");
           loadDashboard();
         } catch (err) { showToast(err.message); }
       });
 
       document.getElementById("logoutBtn").addEventListener("click", () => {
-        sessionStorage.removeItem(STORAGE_KEY);
-        adminKey = "";
-        clearInterval(liveTimer);
-        dashView.classList.add("hidden");
-        loginView.classList.remove("hidden");
-        document.getElementById("adminKeyInput").value = "";
+        showLogin("");
       });
 
       document.getElementById("manualBlockForm").addEventListener("submit", async (e) => {
@@ -670,7 +777,11 @@
 
       document.getElementById("searchInput").addEventListener("input", renderTables);
 
-      if (adminKey) loadDashboard();
+      if (sessionToken) {
+        loadDashboard();
+      } else {
+        mountTurnstile();
+      }
     })();
   </script>
 </body>

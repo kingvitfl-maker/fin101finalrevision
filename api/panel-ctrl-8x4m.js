@@ -1,13 +1,17 @@
-// FIN101 Admin Dashboard API — GET / POST /api/admin
+// FIN101 Secret Control Panel API — GET / POST /api/panel-ctrl-8x4m
+// Protected by Cloudflare Turnstile Siteverify + Admin Password + Signed HMAC Session
 import {
   corsHeaders,
+  createAdminSessionToken,
   getClientIp,
   readAnalyticsState,
   verifyAdminKey,
+  verifyAdminSession,
+  verifyTurnstileToken,
   writeAnalyticsState,
 } from "./_store.js";
 
-const ACTIVE_WINDOW_MS = 90_000; // 90 seconds heartbeat window
+const ACTIVE_WINDOW_MS = 90_000;
 
 function normalizeIp(raw) {
   return String(raw || "").trim().slice(0, 64);
@@ -19,8 +23,8 @@ export async function OPTIONS() {
 
 export async function GET(request) {
   const headers = corsHeaders("GET, POST, OPTIONS");
-  if (!verifyAdminKey(request)) {
-    return Response.json({ error: "Invalid Admin Key." }, { status: 401, headers });
+  if (!verifyAdminSession(request)) {
+    return Response.json({ error: "Session expired or unauthorized. Please sign in again." }, { status: 401, headers });
   }
 
   const yourIp = getClientIp(request);
@@ -89,7 +93,6 @@ export async function GET(request) {
       };
     })
     .sort((a, b) => {
-      // Active online visitors first, then most recently seen
       if (a.isOnline !== b.isOnline) return a.isOnline ? -1 : 1;
       return new Date(b.lastSeen || 0).getTime() - new Date(a.lastSeen || 0).getTime();
     });
@@ -127,16 +130,32 @@ export async function GET(request) {
 
 export async function POST(request) {
   const headers = corsHeaders("GET, POST, OPTIONS");
-  if (!verifyAdminKey(request)) {
-    return Response.json({ error: "Invalid Admin Key." }, { status: 401, headers });
-  }
-
   const body = await request.json().catch(() => null);
   if (!body || !body.action) {
     return Response.json({ error: "Missing action." }, { status: 400, headers });
   }
 
   const yourIp = getClientIp(request);
+
+  // Step 1: Login requires BOTH Cloudflare Turnstile Siteverify AND valid Admin Password
+  if (body.action === "login") {
+    const cfToken = String(body["cf-turnstile-response"] || "").trim();
+    const cfCheck = await verifyTurnstileToken(cfToken, yourIp, "panel_login");
+    if (!cfCheck.ok) {
+      return Response.json({ error: cfCheck.error }, { status: 403, headers });
+    }
+    if (!verifyAdminKey(request)) {
+      return Response.json({ error: "Invalid password." }, { status: 401, headers });
+    }
+    const sessionToken = createAdminSessionToken();
+    return Response.json({ ok: true, sessionToken }, { status: 200, headers });
+  }
+
+  // All other actions require a verified session token
+  if (!verifyAdminSession(request)) {
+    return Response.json({ error: "Session expired or unauthorized." }, { status: 401, headers });
+  }
+
   const state = await readAnalyticsState();
 
   if (body.action === "block") {
@@ -168,6 +187,18 @@ export async function POST(request) {
     delete state.blockedIps[ip];
     await writeAnalyticsState(state);
     return Response.json({ ok: true, action: "unblocked", ip }, { status: 200, headers });
+  }
+
+  if (body.action === "delete_visitor") {
+    const ip = normalizeIp(body.ip);
+    if (!ip) {
+      return Response.json({ error: "Missing IP." }, { status: 400, headers });
+    }
+    if (state.visitors && state.visitors[ip]) {
+      delete state.visitors[ip];
+      await writeAnalyticsState(state);
+    }
+    return Response.json({ ok: true, action: "deleted", ip }, { status: 200, headers });
   }
 
   if (body.action === "clear_logs") {

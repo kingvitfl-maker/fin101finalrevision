@@ -125,11 +125,72 @@ export function verifyAdminKey(request) {
   return crypto.timingSafeEqual(a, b);
 }
 
+function getSessionSecret() {
+  return (process.env.ADMIN_DASHBOARD_KEY || "M1cr0#Ctrl!9472") + "::" + (process.env.TURNSTILE_SECRET || "fin101-session-salt");
+}
+
+export function createAdminSessionToken() {
+  const exp = Date.now() + 8 * 60 * 60 * 1000; // 8 hours
+  const nonce = crypto.randomBytes(12).toString("hex");
+  const payload = `${exp}.${nonce}`;
+  const sig = crypto.createHmac("sha256", getSessionSecret()).update(payload).digest("hex");
+  return `${payload}.${sig}`;
+}
+
+export function verifyAdminSession(request) {
+  const token = String(request.headers.get("x-admin-session") || "").trim();
+  if (!token) return false;
+  const parts = token.split(".");
+  if (parts.length !== 3) return false;
+  const [expStr, nonce, sig] = parts;
+  const exp = Number(expStr);
+  if (!Number.isFinite(exp) || Date.now() > exp || !nonce || !sig) return false;
+  const expectedSig = crypto.createHmac("sha256", getSessionSecret()).update(`${expStr}.${nonce}`).digest("hex");
+  const a = Buffer.from(sig);
+  const b = Buffer.from(expectedSig);
+  if (a.length !== b.length) return false;
+  return crypto.timingSafeEqual(a, b);
+}
+
+export async function verifyTurnstileToken(token, clientIp, expectedAction = "panel_login") {
+  const secret = process.env.TURNSTILE_SECRET || "";
+  const allowedHostnames = new Set(
+    String(process.env.TURNSTILE_HOSTNAMES || "fin101finalrevision.vercel.app")
+      .split(",")
+      .map((h) => h.trim().toLowerCase())
+      .filter(Boolean)
+  );
+  if (!secret || typeof token !== "string" || token.length === 0 || token.length > 2048 || allowedHostnames.size === 0) {
+    return { ok: false, error: "Bot verification failed. Please complete the Cloudflare security check." };
+  }
+  try {
+    const r = await fetch("https://challenges.cloudflare.com/turnstile/v0/siteverify", {
+      method: "POST",
+      headers: { "Content-Type": "application/x-www-form-urlencoded" },
+      signal: AbortSignal.timeout(10_000),
+      body: new URLSearchParams({
+        secret,
+        response: token,
+        remoteip: clientIp && clientIp !== "unknown" ? clientIp : "",
+      }),
+    });
+    if (!r.ok) return { ok: false, error: "Cloudflare verification unavailable. Please retry." };
+    const result = await r.json();
+    const hostOk = allowedHostnames.has(String(result.hostname || "").toLowerCase());
+    if (!result.success || result.action !== expectedAction || !hostOk) {
+      return { ok: false, error: "Cloudflare security check failed. Please retry." };
+    }
+    return { ok: true };
+  } catch {
+    return { ok: false, error: "Could not verify Cloudflare check. Please retry." };
+  }
+}
+
 export function corsHeaders(methods = "GET, POST, OPTIONS") {
   return {
     "Access-Control-Allow-Origin": "*",
     "Access-Control-Allow-Methods": methods,
-    "Access-Control-Allow-Headers": "Content-Type, x-admin-key",
+    "Access-Control-Allow-Headers": "Content-Type, x-admin-key, x-admin-session",
     "Cache-Control": "no-store",
   };
 }
