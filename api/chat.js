@@ -59,14 +59,6 @@ function getConfiguredProviders() {
         "X-Title": "FIN101 Microeconomics Study Hub",
       },
     },
-    {
-      id: "llama",
-      name: "groq-fallback",
-      label: "Llama",
-      url: "https://api.groq.com/openai/v1/chat/completions",
-      apiKey: process.env.GROQ_API_KEY,
-      model: "llama-3.3-70b-versatile",
-    },
   ];
 }
 
@@ -81,9 +73,6 @@ function getAdminModelChoices() {
   }
   if (all.some((p) => p.id === "glm")) {
     choices.push({ id: "glm", label: "GLM" });
-  }
-  if (all.some((p) => p.id === "llama")) {
-    choices.push({ id: "llama", label: "Llama" });
   }
   return choices;
 }

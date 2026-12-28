@@ -2967,15 +2967,16 @@
           </div>
         </div>
       </div>
-      <div class="ai-admin-model-bar hidden" id="aiAdminModelBar">
-        <span>⚡ VIP Model:</span>
-        <select id="aiAdminModelSelect" class="ai-admin-model-select" aria-label="Select AI Model"></select>
-      </div>
       <div class="ai-history-panel hidden" id="aiHistoryPanel"></div>
       <div class="ai-drawer-msgs" id="aiDrawerMsgs"></div>
       <form class="ai-drawer-form" id="aiChatForm">
+        <div class="ai-model-popover hidden" id="aiModelPopover" role="menu" aria-label="Select AI Model"></div>
         <div class="ai-composer">
           <textarea id="aiChatInput" class="ai-drawer-input" rows="1" dir="auto" placeholder="Ask ChatGPT"></textarea>
+          <button id="aiModelPickerBtn" class="ai-model-pill-btn hidden" type="button" aria-haspopup="menu" aria-expanded="false" title="Switch AI Model">
+            <span id="aiModelPillLbl">Auto</span>
+            <svg width="11.5" height="11.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
+          </button>
           <button id="aiChatSendBtn" class="ai-drawer-send" type="submit" aria-label="Send message">
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="19" x2="12" y2="5"/><polyline points="5 12 12 5 19 12"/></svg>
           </button>
@@ -3461,23 +3462,62 @@
       }
     }
 
-    // Admin-only model switcher bar
-    const modelBar = document.getElementById("aiAdminModelBar");
-    const modelSel = document.getElementById("aiAdminModelSelect");
-    if (modelBar && modelSel) {
-      modelBar.classList.toggle("hidden", !aiIsAdmin || !aiAdminModels.length);
-      if (aiIsAdmin && aiAdminModels.length) {
-        const curOpts = [...modelSel.options].map((o) => o.value).join(",");
-        const nextOpts = aiAdminModels.map((m) => m.id).join(",");
-        if (curOpts !== nextOpts) {
-          modelSel.innerHTML = aiAdminModels.map((m) => `<option value="${escapeHtml(m.id)}">${escapeHtml(m.label)}</option>`).join("");
-          modelSel.onchange = () => {
-            aiSelectedModel = modelSel.value || "auto";
-            localStorage.setItem("fin101_admin_model", aiSelectedModel);
-            syncAiTutorUI();
-          };
+    // Admin-only iPhone iOS glass model popover inside composer
+    const modelBtn = document.getElementById("aiModelPickerBtn");
+    const modelLbl = document.getElementById("aiModelPillLbl");
+    const modelPop = document.getElementById("aiModelPopover");
+    if (modelBtn && modelPop) {
+      const showPicker = !!(aiIsAdmin && aiAdminModels.length);
+      modelBtn.classList.toggle("hidden", !showPicker);
+      if (showPicker) {
+        if (!aiAdminModels.some((m) => m.id === aiSelectedModel)) {
+          aiSelectedModel = "auto";
+          localStorage.setItem("fin101_admin_model", "auto");
         }
-        modelSel.value = aiAdminModels.some((m) => m.id === aiSelectedModel) ? aiSelectedModel : "auto";
+        const curModel = aiAdminModels.find((m) => m.id === aiSelectedModel) || aiAdminModels[0];
+        if (modelLbl) modelLbl.textContent = curModel ? curModel.label : "Auto";
+
+        if (!modelBtn.dataset.bound) {
+          modelBtn.dataset.bound = "1";
+          modelBtn.addEventListener("click", (e) => {
+            e.preventDefault();
+            e.stopPropagation();
+            const isOpen = !modelPop.classList.contains("hidden");
+            modelPop.classList.toggle("hidden", isOpen);
+            modelBtn.classList.toggle("open", !isOpen);
+            modelBtn.setAttribute("aria-expanded", String(!isOpen));
+          });
+          document.addEventListener("click", (e) => {
+            if (!modelPop.classList.contains("hidden") && !modelPop.contains(e.target) && !modelBtn.contains(e.target)) {
+              modelPop.classList.add("hidden");
+              modelBtn.classList.remove("open");
+              modelBtn.setAttribute("aria-expanded", "false");
+            }
+          });
+        }
+
+        modelPop.innerHTML = aiAdminModels.map((m) => {
+          const active = m.id === aiSelectedModel;
+          return `
+            <button class="ai-model-opt ${active ? "active" : ""}" type="button" role="menuitemradio" aria-checked="${active}" data-mid="${escapeHtml(m.id)}">
+              <span>${escapeHtml(m.label)}</span>
+              ${active ? `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>` : ""}
+            </button>`;
+        }).join("");
+        modelPop.querySelectorAll("[data-mid]").forEach((opt) => {
+          opt.addEventListener("click", (e) => {
+            e.preventDefault();
+            e.stopPropagation();
+            aiSelectedModel = opt.dataset.mid || "auto";
+            localStorage.setItem("fin101_admin_model", aiSelectedModel);
+            modelPop.classList.add("hidden");
+            modelBtn.classList.remove("open");
+            modelBtn.setAttribute("aria-expanded", "false");
+            syncAiTutorUI();
+          });
+        });
+      } else {
+        modelPop.classList.add("hidden");
       }
     }
 
