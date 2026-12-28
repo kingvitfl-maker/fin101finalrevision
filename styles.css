@@ -2580,6 +2580,20 @@ body.sidebar-collapsed .quiz-bottom-bar {
   0%, 80%, 100% { opacity: 0.22; transform: scale(0.8); }
   40% { opacity: 1; transform: scale(1.1); }
 }
+.ai-stream-cursor {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  border-radius: 999px;
+  background: #FFFFFF;
+  margin-inline-start: 5px;
+  vertical-align: middle;
+  animation: gptStreamBlink 0.75s ease-in-out infinite;
+}
+@keyframes gptStreamBlink {
+  0%, 100% { opacity: 1; transform: scale(1); }
+  50% { opacity: 0.25; transform: scale(0.75); }
+}
 
 .ai-chat-h {
   font-size: 14px;

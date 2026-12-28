@@ -3383,18 +3383,62 @@
           role: "assistant",
           content: `⚠️ ${data.error || "Could not answer right now. Please try again."}`,
         });
+        fresh.store[targetKey] = fresh.entry;
+        saveAiChatStore(fresh.store);
       } else {
+        const fullReply = data.reply || "Here's an explanation of this topic.";
         fresh.entry.used = typeof data.remaining === "number"
           ? Math.max(0, AI_CHAT_LIMIT - data.remaining)
           : (fresh.entry.used || 0) + 1;
         fresh.entry.messages.push({
           role: "assistant",
-          content: data.reply || "Here's an explanation of this topic.",
+          content: fullReply,
           provider: "ChatGPT",
         });
+        fresh.store[targetKey] = fresh.entry;
+        saveAiChatStore(fresh.store);
+
+        // Smooth ChatGPT word-by-word streaming animation
+        const msgsEl = document.getElementById("aiDrawerMsgs");
+        const isCurrentChat = msgsEl && msgsEl.dataset.activeKey === targetKey;
+        if (isCurrentChat) {
+          const typingTurn = msgsEl.querySelector(".ai-typing")?.closest(".ai-gpt-turn");
+          const isAr = /[\u0600-\u06FF]/.test(fullReply);
+          const streamTurn = typingTurn || document.createElement("div");
+          streamTurn.className = `ai-gpt-turn ${isAr ? "rtl" : ""}`;
+          streamTurn.dir = isAr ? "rtl" : "ltr";
+          streamTurn.innerHTML = `
+            <div class="ai-gpt-turn-head"><span class="ai-gpt-mini">${CHATGPT_SVG}</span><span>ChatGPT</span></div>
+            <div class="ai-msg assistant ${isAr ? "rtl" : ""}" dir="${isAr ? "rtl" : "ltr"}"></div>`;
+          if (!typingTurn) msgsEl.appendChild(streamTurn);
+          const msgBody = streamTurn.querySelector(".ai-msg.assistant");
+          const tokens = fullReply.match(/\S+\s*/g) || [fullReply];
+          const stepSize = tokens.length > 140 ? 3 : tokens.length > 70 ? 2 : 1;
+          let idx = 0;
+          let built = "";
+          await new Promise((resolve) => {
+            function tick() {
+              if (!document.body.contains(msgBody)) { resolve(); return; }
+              const nearBottom = (msgsEl.scrollHeight - msgsEl.scrollTop - msgsEl.clientHeight) < 90;
+              for (let s = 0; s < stepSize && idx < tokens.length; s++, idx++) {
+                built += tokens[idx];
+              }
+              const done = idx >= tokens.length;
+              msgBody.innerHTML = formatChatMessageHtml(built) + (done ? "" : `<span class="ai-stream-cursor" aria-hidden="true"></span>`);
+              if (nearBottom) {
+                msgsEl.scrollTop = msgsEl.scrollHeight;
+                _chatScrollMap[targetKey] = msgsEl.scrollTop;
+              }
+              if (done) {
+                resolve();
+              } else {
+                setTimeout(tick, 24);
+              }
+            }
+            tick();
+          });
+        }
       }
-      fresh.store[targetKey] = fresh.entry;
-      saveAiChatStore(fresh.store);
     } catch {
       const fresh = getSectionChatData(targetKey);
       fresh.entry.messages.push({
@@ -3405,7 +3449,8 @@
       saveAiChatStore(fresh.store);
     } finally {
       aiChatSending = false;
-      syncAiTutorUI(true);
+      _lastRenderedChatSig = "";
+      syncAiTutorUI(false);
     }
   }
 
