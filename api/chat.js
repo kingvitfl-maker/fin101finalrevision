@@ -1,9 +1,11 @@
 // FIN101 Context-Aware AI Study Tutor Chat — GET / POST /api/chat
-// Multi-provider failover: Groq -> OpenRouter -> TokenRouter -> Groq Llama 3.3 fallback
+// Multi-provider failover: 100milionseek (Primary) -> Groq -> OpenRouter -> TokenRouter -> Groq Llama 3.3 fallback
 // Network-wide persistent rate limiting & shared chat sync (10 questions/chapter per network / 24h)
+// Admin IP VIP mode: Unlimited questions + unlock all AI models selectable from the UI
 import {
   getClientIp,
   getNetworkKey,
+  isAdminIp,
   readAnalyticsState,
   readNetworkChatState,
   writeAnalyticsState,
@@ -16,7 +18,56 @@ const BURST_LIMIT = 6;
 const BURST_WINDOW_MS = 60 * 1000;
 const MAX_MSGS_PER_SECTION = 24;
 
-const burstHits = new Map(); // key: netKey -> { count, resetAt }
+const burstHits = new Map();
+
+function getConfiguredProviders() {
+  return [
+    {
+      id: "custom-llm",
+      name: "custom-llm",
+      label: "100milionseek · DeepSeek v4.1",
+      url: `${(process.env.CUSTOM_LLM_BASE_URL || process.env.BASE_URL || "https://100milionseek.top/v1").replace(/\/+$/, "")}/chat/completions`,
+      apiKey: process.env.CUSTOM_LLM_API_KEY || process.env.Model_API_KEY,
+      model: process.env.CUSTOM_LLM_MODEL || process.env.Model_ID || "deepseek-v4.1-flash-free",
+    },
+    {
+      id: "groq",
+      name: "groq",
+      label: "Groq · GPT-OSS 120B",
+      url: "https://api.groq.com/openai/v1/chat/completions",
+      apiKey: process.env.GROQ_API_KEY,
+      model: process.env.GROQ_MODEL || "openai/gpt-oss-120b",
+    },
+    {
+      id: "openrouter",
+      name: "openrouter",
+      label: "OpenRouter · GLM 5.3 Flash",
+      url: "https://openrouter.ai/api/v1/chat/completions",
+      apiKey: process.env.OPENROUTER_API_KEY,
+      model: process.env.OPENROUTER_MODEL || "z-ai/glm-5.3-flash:free",
+      extraHeaders: {
+        "HTTP-Referer": "https://fin101finalrevision.vercel.app",
+        "X-Title": "FIN101 Microeconomics Study Hub",
+      },
+    },
+    {
+      id: "tokenrouter",
+      name: "tokenrouter",
+      label: "TokenRouter · DeepSeek v4.1",
+      url: "https://api.tokenrouter.com/v1/chat/completions",
+      apiKey: process.env.TOKENROUTER_API_KEY,
+      model: process.env.TOKENROUTER_MODEL || "deepseek/deepseek-v4.1-flash-1214-free",
+    },
+    {
+      id: "groq-fallback",
+      name: "groq-fallback",
+      label: "Groq · Llama 3.3 70B",
+      url: "https://api.groq.com/openai/v1/chat/completions",
+      apiKey: process.env.GROQ_API_KEY,
+      model: "llama-3.3-70b-versatile",
+    },
+  ];
+}
 
 function corsHeaders() {
   return {
@@ -104,7 +155,8 @@ export async function GET(request) {
   try {
     const ip = getClientIp(request);
     const analytics = await readAnalyticsState().catch(() => null);
-    if (analytics?.blockedIps?.[ip]) {
+    const adminVip = isAdminIp(ip, analytics);
+    if (!adminVip && analytics?.blockedIps?.[ip]) {
       return Response.json(
         { error: "Access restricted by administrator." },
         { status: 403, headers }
@@ -124,12 +176,20 @@ export async function GET(request) {
         messages: Array.isArray(v.messages) ? v.messages.slice(-MAX_MSGS_PER_SECTION) : [],
       };
     }
+    const adminModels = adminVip
+      ? [
+          { id: "auto", label: "Auto (Best Available)" },
+          ...getConfiguredProviders()
+            .filter((p) => !!p.apiKey)
+            .map((p) => ({ id: p.id, label: p.label })),
+        ]
+      : undefined;
     return Response.json(
-      { ok: true, limit: CHAPTER_LIMIT, sections },
+      { ok: true, limit: CHAPTER_LIMIT, isAdmin: adminVip, unlimited: adminVip, models: adminModels, sections },
       { status: 200, headers }
     );
   } catch {
-    return Response.json({ ok: false, limit: CHAPTER_LIMIT, sections: {} }, { status: 200, headers });
+    return Response.json({ ok: false, limit: CHAPTER_LIMIT, isAdmin: false, unlimited: false, sections: {} }, { status: 200, headers });
   }
 }
 
@@ -140,7 +200,8 @@ export async function POST(request) {
     const netKey = getNetworkKey(ip);
 
     const analytics = await readAnalyticsState().catch(() => null);
-    if (analytics?.blockedIps?.[ip]) {
+    const adminVip = isAdminIp(ip, analytics);
+    if (!adminVip && analytics?.blockedIps?.[ip]) {
       return Response.json(
         { error: "Access restricted by administrator." },
         { status: 403, headers }
@@ -154,7 +215,6 @@ export async function POST(request) {
 
     const sectionKey = String(body.sectionKey || "general").replace(/[^a-zA-Z0-9_-]/g, "").slice(0, 32) || "general";
 
-    // Sync/merge existing local chats & quota into the network Blob (e.g., migrating earlier device chats)
     if (body.action === "sync" && body.sections && typeof body.sections === "object") {
       const netState = await readNetworkChatState(netKey);
       const now = Date.now();
@@ -191,7 +251,6 @@ export async function POST(request) {
       }
       if (changed) {
         await writeNetworkChatState(netKey, netState);
-        // Mirror synced chat totals into analytics for this IP
         try {
           const st = await readAnalyticsState();
           const vis = st.visitors[ip] || { ip, visits: 1, firstSeen: new Date().toISOString(), lastSeen: new Date().toISOString() };
@@ -220,10 +279,9 @@ export async function POST(request) {
           messages: Array.isArray(v.messages) ? v.messages.slice(-MAX_MSGS_PER_SECTION) : [],
         };
       }
-      return Response.json({ ok: true, limit: CHAPTER_LIMIT, sections }, { status: 200, headers });
+      return Response.json({ ok: true, limit: CHAPTER_LIMIT, isAdmin: adminVip, unlimited: adminVip, sections }, { status: 200, headers });
     }
 
-    // Allow clearing visible chat messages on the network without resetting the quota
     if (body.action === "clear") {
       const netState = await readNetworkChatState(netKey);
       const entry = normalizeSectionEntry(netState, sectionKey);
@@ -231,12 +289,12 @@ export async function POST(request) {
       entry.updatedAt = Date.now();
       await writeNetworkChatState(netKey, netState);
       return Response.json(
-        { ok: true, remaining: Math.max(0, CHAPTER_LIMIT - (entry.used || 0)), limit: CHAPTER_LIMIT },
+        { ok: true, remaining: adminVip ? 999 : Math.max(0, CHAPTER_LIMIT - (entry.used || 0)), limit: CHAPTER_LIMIT, isAdmin: adminVip, unlimited: adminVip },
         { status: 200, headers }
       );
     }
 
-    if (checkBurstLimit(netKey)) {
+    if (!adminVip && checkBurstLimit(netKey)) {
       return Response.json(
         { error: "Your network is sending questions too fast — please wait a few seconds before your next question." },
         { status: 429, headers }
@@ -257,7 +315,7 @@ export async function POST(request) {
 
     const netState = await readNetworkChatState(netKey);
     const entry = normalizeSectionEntry(netState, sectionKey);
-    if ((entry.used || 0) >= CHAPTER_LIMIT) {
+    if (!adminVip && (entry.used || 0) >= CHAPTER_LIMIT) {
       return Response.json(
         {
           error: `Your network reached the ${CHAPTER_LIMIT}-question limit for this chapter to keep the free AI fast for everyone. Switch to another chapter or try again later.`,
@@ -295,60 +353,33 @@ TUTORING RULES:
       { role: "user", content: question },
     ];
 
-    const providers = [
-      {
-        name: "custom-llm",
-        url: `${(process.env.CUSTOM_LLM_BASE_URL || process.env.BASE_URL || "https://100milionseek.top/v1").replace(/\/+$/, "")}/chat/completions`,
-        apiKey: process.env.CUSTOM_LLM_API_KEY || process.env.Model_API_KEY,
-        model: process.env.CUSTOM_LLM_MODEL || process.env.Model_ID || "deepseek-v4.1-flash-free",
-      },
-      {
-        name: "groq",
-        url: "https://api.groq.com/openai/v1/chat/completions",
-        apiKey: process.env.GROQ_API_KEY,
-        model: process.env.GROQ_MODEL || "openai/gpt-oss-120b",
-      },
-      {
-        name: "openrouter",
-        url: "https://openrouter.ai/api/v1/chat/completions",
-        apiKey: process.env.OPENROUTER_API_KEY,
-        model: process.env.OPENROUTER_MODEL || "z-ai/glm-5.3-flash:free",
-        extraHeaders: {
-          "HTTP-Referer": "https://fin101finalrevision.vercel.app",
-          "X-Title": "FIN101 Microeconomics Study Hub",
-        },
-      },
-      {
-        name: "tokenrouter",
-        url: "https://api.tokenrouter.com/v1/chat/completions",
-        apiKey: process.env.TOKENROUTER_API_KEY,
-        model: process.env.TOKENROUTER_MODEL || "deepseek/deepseek-v4.1-flash-1214-free",
-      },
-      {
-        name: "groq-fallback",
-        url: "https://api.groq.com/openai/v1/chat/completions",
-        apiKey: process.env.GROQ_API_KEY,
-        model: "llama-3.3-70b-versatile",
-      },
-    ];
+    let providers = getConfiguredProviders();
+    const requestedModelId = adminVip ? String(body.modelId || "auto").trim() : "auto";
+    if (adminVip && requestedModelId && requestedModelId !== "auto") {
+      const picked = providers.find((p) => p.id === requestedModelId);
+      if (picked) {
+        providers = [picked, ...providers.filter((p) => p.id !== requestedModelId)];
+      }
+    }
 
     for (const p of providers) {
       if (!p.apiKey) continue;
       try {
         const reply = await callProvider({ ...p, messages });
-        entry.used = (Number(entry.used) || 0) + 1;
+        if (!adminVip) {
+          entry.used = (Number(entry.used) || 0) + 1;
+        }
         entry.title = pageTitle;
         entry.updatedAt = Date.now();
         entry.messages.push(
           { role: "user", content: question },
-          { role: "assistant", content: reply, provider: "ChatGPT" }
+          { role: "assistant", content: reply, provider: adminVip ? p.label : "ChatGPT" }
         );
         if (entry.messages.length > MAX_MSGS_PER_SECTION) {
           entry.messages = entry.messages.slice(-MAX_MSGS_PER_SECTION);
         }
         await writeNetworkChatState(netKey, netState);
 
-        // Record ChatGPT usage into Visitor Analytics for /admin Dashboard
         try {
           const st = await readAnalyticsState();
           const nowIso = new Date().toISOString();
@@ -369,19 +400,21 @@ TUTORING RULES:
           await writeAnalyticsState(st);
         } catch {}
 
-        const remaining = Math.max(0, CHAPTER_LIMIT - entry.used);
+        const remaining = adminVip ? 999 : Math.max(0, CHAPTER_LIMIT - entry.used);
         return Response.json(
           {
             reply,
             remaining,
             limit: CHAPTER_LIMIT,
+            isAdmin: adminVip,
+            unlimited: adminVip,
+            usedModel: adminVip ? p.label : undefined,
             sectionKey,
             provider: "ChatGPT",
           },
           { status: 200, headers }
         );
       } catch {
-        // Cascade silently to next provider
       }
     }
 

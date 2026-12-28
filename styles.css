@@ -2431,6 +2431,35 @@ body.sidebar-collapsed .quiz-bottom-bar {
 }
 .ai-quota-pill.low { border-color: rgba(245, 158, 11, 0.45); color: #FDE68A; }
 .ai-quota-pill.empty { border-color: rgba(239, 68, 68, 0.45); color: #FCA5A5; }
+.ai-quota-pill.vip { border-color: rgba(52, 211, 153, 0.5); background: rgba(52, 211, 153, 0.14); color: #6EE7B7; }
+.ai-tutor-fab-badge.vip { background: rgba(52, 211, 153, 0.24); color: #6EE7B7; }
+.ai-admin-model-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 14px;
+  background: #08090C;
+  border-bottom: 1px solid rgba(52, 211, 153, 0.18);
+  font-size: 11px;
+  color: #6EE7B7;
+}
+.ai-admin-model-select {
+  flex: 1;
+  min-width: 0;
+  background: #14161D;
+  color: #FFFFFF;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: 8px;
+  padding: 4px 8px;
+  font-family: inherit;
+  font-size: 11.5px;
+  font-weight: 600;
+  outline: none;
+  cursor: pointer;
+}
+.ai-admin-model-select:focus {
+  border-color: #6EE7B7;
+}
 
 .ai-drawer-msgs {
   flex: 1;

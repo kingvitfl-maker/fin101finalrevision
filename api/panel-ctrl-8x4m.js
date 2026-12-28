@@ -147,6 +147,16 @@ export async function POST(request) {
     if (!verifyAdminKey(request)) {
       return Response.json({ error: "Invalid password." }, { status: 401, headers });
     }
+    // Automatically whitelist this Admin IP for unlimited AI access & all models
+    try {
+      const st = await readAnalyticsState();
+      if (!Array.isArray(st.adminIps)) st.adminIps = [];
+      if (yourIp && yourIp !== "unknown" && !st.adminIps.includes(yourIp)) {
+        st.adminIps.push(yourIp);
+        if (st.adminIps.length > 20) st.adminIps = st.adminIps.slice(-20);
+        await writeAnalyticsState(st);
+      }
+    } catch {}
     const sessionToken = createAdminSessionToken();
     return Response.json({ ok: true, sessionToken }, { status: 200, headers });
   }

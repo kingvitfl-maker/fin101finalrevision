@@ -602,7 +602,7 @@
   function renderChapters() {
     const ch = DATA.chapters[state.chapterIdx];
     const isDone = !!state.completed[ch.id];
-    const mmOpened = !!(state.openedMindMaps && state.openedMindMaps[ch.id]);
+    const mmOpened = aiIsAdmin || !!(state.openedMindMaps && state.openedMindMaps[ch.id]);
     const hasNextCh = state.chapterIdx < DATA.chapters.length - 1;
     const nextLabel = hasNextCh ? `Next Chapter (Ch ${DATA.chapters[state.chapterIdx + 1].num}) →` : "Formulas & Traps →";
     const lockedLabel = hasNextCh ? `🔒 Next Chapter (Ch ${DATA.chapters[state.chapterIdx + 1].num})` : "🔒 Formulas & Traps";
@@ -2933,6 +2933,10 @@
           </div>
         </div>
       </div>
+      <div class="ai-admin-model-bar hidden" id="aiAdminModelBar">
+        <span>⚡ VIP Model:</span>
+        <select id="aiAdminModelSelect" class="ai-admin-model-select" aria-label="Select AI Model"></select>
+      </div>
       <div class="ai-history-panel hidden" id="aiHistoryPanel"></div>
       <div class="ai-drawer-msgs" id="aiDrawerMsgs"></div>
       <form class="ai-drawer-form" id="aiChatForm">
@@ -3178,6 +3182,9 @@
 
   const _chatScrollMap = {};
   let _lastRenderedChatSig = "";
+  let aiIsAdmin = false;
+  let aiAdminModels = [];
+  let aiSelectedModel = localStorage.getItem("fin101_admin_model") || "auto";
 
   function syncAiTutorUI(forceScrollBottom = false) {
     ensureAiTutorDom();
@@ -3188,16 +3195,46 @@
 
     const badge = document.getElementById("aiFabBadge");
     if (badge) {
-      const curPageRem = getSectionChatData(pageCtx.sectionKey).remaining;
-      badge.textContent = `${curPageRem}`;
-      badge.className = "ai-tutor-fab-badge" + (curPageRem === 0 ? " empty" : curPageRem <= 3 ? " low" : "");
+      if (aiIsAdmin) {
+        badge.textContent = "∞";
+        badge.className = "ai-tutor-fab-badge vip";
+      } else {
+        const curPageRem = getSectionChatData(pageCtx.sectionKey).remaining;
+        badge.textContent = `${curPageRem}`;
+        badge.className = "ai-tutor-fab-badge" + (curPageRem === 0 ? " empty" : curPageRem <= 3 ? " low" : "");
+      }
     }
     const ctxPill = document.getElementById("aiCtxPill");
     if (ctxPill) ctxPill.textContent = activeTitle;
     const qPill = document.getElementById("aiQuotaPill");
     if (qPill) {
-      qPill.textContent = `${remaining}/${AI_CHAT_LIMIT}`;
-      qPill.className = "ai-quota-pill" + (remaining === 0 ? " empty" : remaining <= 3 ? " low" : "");
+      if (aiIsAdmin) {
+        qPill.textContent = "∞ VIP";
+        qPill.className = "ai-quota-pill vip";
+      } else {
+        qPill.textContent = `${remaining}/${AI_CHAT_LIMIT}`;
+        qPill.className = "ai-quota-pill" + (remaining === 0 ? " empty" : remaining <= 3 ? " low" : "");
+      }
+    }
+
+    // Admin-only model switcher bar
+    const modelBar = document.getElementById("aiAdminModelBar");
+    const modelSel = document.getElementById("aiAdminModelSelect");
+    if (modelBar && modelSel) {
+      modelBar.classList.toggle("hidden", !aiIsAdmin || !aiAdminModels.length);
+      if (aiIsAdmin && aiAdminModels.length) {
+        const curOpts = [...modelSel.options].map((o) => o.value).join(",");
+        const nextOpts = aiAdminModels.map((m) => m.id).join(",");
+        if (curOpts !== nextOpts) {
+          modelSel.innerHTML = aiAdminModels.map((m) => `<option value="${escapeHtml(m.id)}">${escapeHtml(m.label)}</option>`).join("");
+          modelSel.onchange = () => {
+            aiSelectedModel = modelSel.value || "auto";
+            localStorage.setItem("fin101_admin_model", aiSelectedModel);
+            syncAiTutorUI();
+          };
+        }
+        modelSel.value = aiAdminModels.some((m) => m.id === aiSelectedModel) ? aiSelectedModel : "auto";
+      }
     }
 
     const histBtn = document.getElementById("aiHistoryBtn");
@@ -3268,18 +3305,24 @@
     const inputEl = document.getElementById("aiChatInput");
     const sendBtn = document.getElementById("aiChatSendBtn");
     const noteEl = document.getElementById("aiNoteTxt");
-    const disabled = remaining <= 0 || aiChatSending;
+    const isBlockedByQuota = !aiIsAdmin && remaining <= 0;
+    const disabled = isBlockedByQuota || aiChatSending;
     if (inputEl) {
-      inputEl.disabled = remaining <= 0;
-      inputEl.placeholder = remaining <= 0
+      inputEl.disabled = isBlockedByQuota;
+      inputEl.placeholder = isBlockedByQuota
         ? "Chapter limit reached (10/10)"
         : "Ask ChatGPT";
     }
     if (sendBtn) sendBtn.disabled = disabled;
     if (noteEl) {
-      noteEl.textContent = remaining <= 0
-        ? "Chapter limit reached (10/10) · switch chapter"
-        : `ChatGPT · ${remaining} of ${AI_CHAT_LIMIT} left on this chapter`;
+      if (aiIsAdmin) {
+        const picked = aiAdminModels.find((m) => m.id === aiSelectedModel);
+        noteEl.textContent = `Admin VIP · Unlimited · ${picked ? picked.label : "All Models Unlocked"}`;
+      } else {
+        noteEl.textContent = remaining <= 0
+          ? "Chapter limit reached (10/10) · switch chapter"
+          : `ChatGPT · ${remaining} of ${AI_CHAT_LIMIT} left on this chapter`;
+      }
     }
 
     const msgsEl = document.getElementById("aiDrawerMsgs");
@@ -3389,7 +3432,7 @@
     const pageCtx = getCurrentTutorContext();
     const targetKey = aiSelectedSectionKey || pageCtx.sectionKey;
     const { store, entry, remaining } = getSectionChatData(targetKey);
-    if (remaining <= 0) {
+    if (!aiIsAdmin && remaining <= 0) {
       syncAiTutorUI();
       return;
     }
@@ -3423,6 +3466,7 @@
           pageContext: targetKey === pageCtx.sectionKey ? pageCtx.pageContext : targetTitle,
           question: q,
           history: historyPayload,
+          ...(aiIsAdmin ? { modelId: aiSelectedModel } : {}),
         }),
       });
       const data = await res.json().catch(() => ({}));
@@ -3517,6 +3561,17 @@
       if (!res.ok) return;
       const data = await res.json().catch(() => null);
       if (!data || !data.sections || typeof data.sections !== "object") return;
+
+      const prevAdmin = aiIsAdmin;
+      if (data.isAdmin) {
+        aiIsAdmin = true;
+        if (Array.isArray(data.models) && data.models.length) {
+          aiAdminModels = data.models;
+        }
+        if (!prevAdmin && state.view === "chapters") {
+          renderChapters();
+        }
+      }
 
       const localStore = loadAiChatStore();
       const now = Date.now();

@@ -7,13 +7,24 @@ const MAX_VISITORS = 800;
 
 let memCache = null;
 
+const DEFAULT_ADMIN_IPS = ["197.48.146.59"];
+
 export function emptyState() {
   return {
     totalVisits: 0,
     visitors: {},
     blockedIps: {},
+    adminIps: [...DEFAULT_ADMIN_IPS],
     updatedAt: new Date().toISOString(),
   };
+}
+
+export function isAdminIp(ipRaw, state) {
+  const ip = String(ipRaw || "").trim();
+  if (!ip || ip === "unknown") return false;
+  if (DEFAULT_ADMIN_IPS.includes(ip)) return true;
+  const list = Array.isArray(state?.adminIps) ? state.adminIps : [];
+  return list.includes(ip);
 }
 
 export function getClientIp(request) {
@@ -206,6 +217,7 @@ export async function readAnalyticsState() {
           totalVisits: Number(parsed.totalVisits) || 0,
           visitors: parsed.visitors && typeof parsed.visitors === "object" ? parsed.visitors : {},
           blockedIps: parsed.blockedIps && typeof parsed.blockedIps === "object" ? parsed.blockedIps : {},
+          adminIps: Array.isArray(parsed.adminIps) ? parsed.adminIps : [...DEFAULT_ADMIN_IPS],
           updatedAt: parsed.updatedAt || new Date().toISOString(),
         };
         return memCache;

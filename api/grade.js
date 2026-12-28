@@ -1,6 +1,6 @@
 // FIN101 Multi-Provider AI Grader — Vercel Node.js Function (Fluid Compute)
 // Automatic failover cascade: Groq -> OpenRouter -> TokenRouter -> Deterministic Rubric Fallback
-import { getClientIp, getNetworkKey, readAnalyticsState } from "./_store.js";
+import { getClientIp, getNetworkKey, isAdminIp, readAnalyticsState } from "./_store.js";
 
 const RATE_WINDOW_MS = 60_000;
 const RATE_MAX_REQ = 20;
@@ -166,14 +166,15 @@ export async function POST(request) {
     const ip = getClientIp(request);
 
     const analytics = await readAnalyticsState().catch(() => null);
-    if (analytics?.blockedIps?.[ip]) {
+    const adminVip = isAdminIp(ip, analytics);
+    if (!adminVip && analytics?.blockedIps?.[ip]) {
       return Response.json(
         { error: "Access restricted by administrator." },
         { status: 403, headers }
       );
     }
 
-    if (isRateLimited(getNetworkKey(ip))) {
+    if (!adminVip && isRateLimited(getNetworkKey(ip))) {
       return Response.json(
         { error: "Too many requests — please wait a few seconds and try again." },
         { status: 429, headers }
