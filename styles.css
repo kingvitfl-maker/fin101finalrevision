@@ -2480,8 +2480,36 @@ body.sidebar-collapsed .quiz-bottom-bar {
 @media (max-width: 960px) {
   .ai-tutor-fab {
     right: 12px;
-    bottom: 86px;
+    bottom: 84px;
     padding: 8px 12px;
     font-size: 12px;
   }
+}
+@media (max-width: 640px) {
+  .ai-tutor-drawer {
+    width: 100vw;
+    height: 100dvh;
+    border-left: none;
+  }
+  .ai-drawer-head {
+    padding: 11px 12px;
+  }
+  .ai-gpt-logo {
+    width: 28px;
+    height: 28px;
+    border-radius: 9px;
+  }
+  .ai-title-row { font-size: 13.5px; }
+  .ai-ctx-sub { max-width: 140px; font-size: 10.5px; }
+  .ai-drawer-icon-btn { width: 28px; height: 28px; font-size: 13px; }
+  .ai-quota-pill { padding: 3px 7px; font-size: 10.5px; }
+  .ai-drawer-msgs { padding: 14px 12px 10px; gap: 12px; }
+  .ai-welcome-title { font-size: 15.5px; }
+  .ai-prompt-card { padding: 10px 11px; }
+  .ai-drawer-form { padding: 8px 10px calc(10px + env(safe-area-inset-bottom, 0px)); }
+  .ai-composer { padding: 6px 7px 6px 13px; }
+  .ai-drawer-input { font-size: 16px; }
+  .ai-msg.user { max-width: 88%; font-size: 13px; }
+  .ai-msg.assistant { font-size: 13px; padding-left: 4px; }
+  .ai-msg.assistant.rtl { padding-right: 2px; }
 }
