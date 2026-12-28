@@ -3053,9 +3053,12 @@
             saveChatScrollMap();
           }
         }
+        if (aiDrawerExpanded) {
+          setDrawerExpanded(false);
+        }
       }
       aiChatOpen = open;
-      saveChatUiPrefs({ open: !!open, selectedKey: aiSelectedSectionKey || null });
+      saveChatUiPrefs({ open: !!open, expanded: open ? aiDrawerExpanded : false, selectedKey: aiSelectedSectionKey || null });
       drawer.classList.toggle("open", open);
       bd.classList.toggle("open", open);
       document.body.classList.toggle("ai-drawer-open", open);
