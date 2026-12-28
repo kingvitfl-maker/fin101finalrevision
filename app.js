@@ -2311,7 +2311,7 @@
     if (!res) return "";
     const cls = res.verdict === "correct" ? "ai-ok" : (res.verdict === "partial" ? "ai-part" : "ai-bad");
     const icon = res.verdict === "correct" ? "✓" : (res.verdict === "partial" ? "◐" : "✗");
-    const provLbl = res.provider === "rubric" ? "Instant Rubric" : `AI Tutor (${res.provider})`;
+    const provLbl = res.provider === "rubric" ? "Instant Rubric" : "ChatGPT Tutor";
     const hasRich = !!(res.stepByStepEn || res.whatWasRight || res.mistakes || res.examTip);
 
     if (!hasRich) {
@@ -2772,6 +2772,8 @@
     return { store, entry, remaining: Math.max(0, AI_CHAT_LIMIT - (entry.used || 0)) };
   }
 
+  const CHATGPT_SVG = `<svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M22.282 9.821a5.985 5.985 0 0 0-.516-4.91 6.046 6.046 0 0 0-6.51-2.9A6.065 6.065 0 0 0 4.981 4.18a5.985 5.985 0 0 0-3.998 2.9 6.046 6.046 0 0 0 .743 7.097 5.98 5.98 0 0 0 .51 4.911 6.051 6.051 0 0 0 6.515 2.9A5.985 5.985 0 0 0 13.26 24a6.056 6.056 0 0 0 5.772-4.206 5.99 5.99 0 0 0 3.997-2.9 6.056 6.056 0 0 0-.747-7.073zM13.26 22.43a4.476 4.476 0 0 1-2.876-1.04l.141-.081 4.779-2.758a.795.795 0 0 0 .392-.681v-6.737l2.02 1.168a.071.071 0 0 1 .038.052v5.583a4.504 4.504 0 0 1-4.494 4.494zM3.6 18.304a4.47 4.47 0 0 1-.535-3.014l.142.085 4.783 2.759a.771.771 0 0 0 .78 0l5.843-3.369v2.332a.08.08 0 0 1-.033.062L9.74 19.95a4.5 4.5 0 0 1-6.14-1.646zM2.34 7.896a4.485 4.485 0 0 1 2.366-1.973V11.6a.766.766 0 0 0 .388.676l5.815 3.355-2.02 1.168a.076.076 0 0 1-.071 0l-4.83-2.786A4.504 4.504 0 0 1 2.34 7.872zm16.597 3.855l-5.833-3.387L15.119 7.2a.076.076 0 0 1 .071 0l4.83 2.791a4.494 4.494 0 0 1-.676 8.105v-5.678a.79.79 0 0 0-.407-.667zm2.01-3.023l-.141-.085-4.774-2.782a.776.776 0 0 0-.785 0L9.409 9.23V6.897a.066.066 0 0 1 .028-.061l4.83-2.787a4.5 4.5 0 0 1 6.68 4.66zm-12.64 4.135l-2.02-1.164a.08.08 0 0 1-.038-.057V6.075a4.5 4.5 0 0 1 7.375-3.453l-.142.08L8.704 5.46a.795.795 0 0 0-.393.681zm1.097-2.365l2.602-1.5 2.607 1.5v2.999l-2.597 1.5-2.607-1.5z"/></svg>`;
+
   function ensureAiTutorDom() {
     if (document.getElementById("aiTutorFab")) return;
 
@@ -2779,7 +2781,7 @@
     fab.id = "aiTutorFab";
     fab.className = "ai-tutor-fab";
     fab.type = "button";
-    fab.innerHTML = `<span>✨ Ask AI</span><span class="ai-tutor-fab-badge" id="aiFabBadge">10/10</span>`;
+    fab.innerHTML = `<span class="ai-gpt-ico">${CHATGPT_SVG}</span><span>Ask ChatGPT</span><span class="ai-tutor-fab-badge" id="aiFabBadge">10/10</span>`;
     document.body.appendChild(fab);
 
     const bd = document.createElement("div");
@@ -2790,35 +2792,33 @@
     const drawer = document.createElement("aside");
     drawer.id = "aiTutorDrawer";
     drawer.className = "ai-tutor-drawer";
-    drawer.setAttribute("aria-label", "AI Study Tutor Chat");
+    drawer.setAttribute("aria-label", "ChatGPT Study Tutor");
     drawer.innerHTML = `
       <div class="ai-drawer-head">
         <div class="ai-drawer-head-top">
-          <div class="ai-drawer-title"><span>✨</span><span>AI Study Tutor</span></div>
+          <div class="ai-drawer-title">
+            <span class="ai-gpt-logo">${CHATGPT_SVG}</span>
+            <div class="ai-title-stack">
+              <div class="ai-title-row"><span>ChatGPT</span><span class="ai-model-tag">FIN101</span></div>
+              <div class="ai-ctx-sub" id="aiCtxPill">Reading FIN101 Study Hub</div>
+            </div>
+          </div>
           <div class="ai-drawer-head-btns">
-            <button class="ai-drawer-icon-btn" id="aiClearChatBtn" type="button" title="Clear chat view">↺</button>
+            <span class="ai-quota-pill" id="aiQuotaPill">10/10</span>
+            <button class="ai-drawer-icon-btn" id="aiClearChatBtn" type="button" title="New chat">↺</button>
             <button class="ai-drawer-icon-btn" id="aiCloseDrawerBtn" type="button" title="Close">×</button>
           </div>
         </div>
-        <div class="ai-drawer-meta">
-          <span class="ai-ctx-pill" id="aiCtxPill">📖 FIN101</span>
-          <span class="ai-quota-pill" id="aiQuotaPill">10 / 10 left</span>
-        </div>
       </div>
       <div class="ai-drawer-msgs" id="aiDrawerMsgs"></div>
-      <div class="ai-chips" id="aiStarterChips">
-        <button class="ai-chip" type="button" data-ask="Explain this page simply in key bullet points.">Explain this page</button>
-        <button class="ai-chip" type="button" data-ask="اشرحلي الجزء ده ببساطة بالمصري مع مثال سريع">اشرحلي ده ببساطة</button>
-        <button class="ai-chip" type="button" data-ask="What are the top exam traps in this section?">Top exam traps?</button>
-      </div>
       <form class="ai-drawer-form" id="aiChatForm">
-        <div class="ai-drawer-input-row">
-          <textarea id="aiChatInput" class="ai-drawer-input" rows="1" placeholder="Ask about anything on this page (EN or عربي)..."></textarea>
-          <button id="aiChatSendBtn" class="ai-drawer-send" type="submit">Send</button>
+        <div class="ai-composer">
+          <textarea id="aiChatInput" class="ai-drawer-input" rows="1" placeholder="Message ChatGPT..."></textarea>
+          <button id="aiChatSendBtn" class="ai-drawer-send" type="submit" aria-label="Send message">↑</button>
         </div>
         <div class="ai-drawer-note">
-          <span id="aiNoteTxt">Reads your current chapter/page · 10 Qs/chapter</span>
-          <span>Enter ↵</span>
+          <span id="aiNoteTxt">ChatGPT reads this page · 10 Qs/chapter</span>
+          <span>EN / عربي</span>
         </div>
       </form>`;
     document.body.appendChild(drawer);
@@ -2849,11 +2849,11 @@
       syncAiTutorUI();
     });
 
-    drawer.querySelectorAll("[data-ask]").forEach((chip) => {
-      chip.addEventListener("click", () => sendAiChatQuestion(chip.dataset.ask));
-    });
-
     const inputEl = document.getElementById("aiChatInput");
+    inputEl.addEventListener("input", () => {
+      inputEl.style.height = "auto";
+      inputEl.style.height = Math.min(110, Math.max(24, inputEl.scrollHeight)) + "px";
+    });
     inputEl.addEventListener("keydown", (e) => {
       if (e.key === "Enter" && !e.shiftKey) {
         e.preventDefault();
@@ -2955,48 +2955,75 @@
       badge.className = "ai-tutor-fab-badge" + (remaining === 0 ? " empty" : remaining <= 3 ? " low" : "");
     }
     const ctxPill = document.getElementById("aiCtxPill");
-    if (ctxPill) ctxPill.textContent = `📖 ${ctx.pageTitle}`;
+    if (ctxPill) ctxPill.textContent = ctx.pageTitle;
     const qPill = document.getElementById("aiQuotaPill");
     if (qPill) {
-      qPill.textContent = `${remaining} / ${AI_CHAT_LIMIT} left`;
+      qPill.textContent = `${remaining}/${AI_CHAT_LIMIT}`;
       qPill.className = "ai-quota-pill" + (remaining === 0 ? " empty" : remaining <= 3 ? " low" : "");
     }
 
     const inputEl = document.getElementById("aiChatInput");
     const sendBtn = document.getElementById("aiChatSendBtn");
-    const chips = document.getElementById("aiStarterChips");
     const noteEl = document.getElementById("aiNoteTxt");
     const disabled = remaining <= 0 || aiChatSending;
     if (inputEl) {
       inputEl.disabled = remaining <= 0;
       inputEl.placeholder = remaining <= 0
-        ? "Chapter limit reached (10/10). Switch chapter to ask more."
-        : "Ask about anything on this page (EN or عربي)...";
+        ? "Chapter limit reached (10/10) — switch chapter"
+        : "Message ChatGPT...";
     }
     if (sendBtn) sendBtn.disabled = disabled;
-    if (chips) chips.style.display = (entry.messages.length === 0 && remaining > 0) ? "flex" : "none";
     if (noteEl) {
       noteEl.textContent = remaining <= 0
-        ? "Limit reached for this chapter (protects free AI quota)."
-        : `Reads "${ctx.pageTitle.slice(0, 26)}" · ${remaining} left`;
+        ? "Chapter limit reached (10/10) · switch chapter"
+        : `ChatGPT · ${remaining} of ${AI_CHAT_LIMIT} questions left here`;
     }
 
     const msgsEl = document.getElementById("aiDrawerMsgs");
     if (!msgsEl) return;
     if (!entry.messages.length) {
       msgsEl.innerHTML = `
-        <div class="ai-msg assistant">
-          <strong>👋 Hi! I'm your FIN101 AI Tutor.</strong>\nI'm reading <strong>${escapeHtml(ctx.pageTitle)}</strong> right now.\nAsk me about any concept, graph, or formula you don't understand — in English or Arabic!
-          <div class="ai-msg-meta">Quota: ${remaining} of ${AI_CHAT_LIMIT} questions left on this chapter</div>
+        <div class="ai-welcome">
+          <div class="ai-welcome-logo">${CHATGPT_SVG}</div>
+          <div class="ai-welcome-title">How can I help you study?</div>
+          <div class="ai-welcome-sub">Currently reading <strong>${escapeHtml(ctx.pageTitle)}</strong></div>
+          <div class="ai-welcome-cards">
+            <button class="ai-prompt-card" type="button" data-ask="Explain this page simply in clear bullet points.">
+              <span class="ai-pc-ico">✨</span>
+              <span class="ai-pc-txt"><strong>Explain this page</strong><small>Simple key points &amp; summary</small></span>
+            </button>
+            <button class="ai-prompt-card" type="button" data-ask="اشرحلي الجزء ده ببساطة بالمصري مع مثال سريع">
+              <span class="ai-pc-ico">💡</span>
+              <span class="ai-pc-txt" dir="rtl" style="text-align:right;"><strong>اشرحلي الجزء ده ببساطة</strong><small>شرح مصري سهل مع مثال سريع</small></span>
+            </button>
+            <button class="ai-prompt-card" type="button" data-ask="What are the top exam traps in this section?">
+              <span class="ai-pc-ico">🎯</span>
+              <span class="ai-pc-txt"><strong>Top exam traps here</strong><small>Avoid common FIN101 mistakes</small></span>
+            </button>
+          </div>
         </div>`;
+      msgsEl.querySelectorAll("[data-ask]").forEach((btn) => {
+        btn.addEventListener("click", () => sendAiChatQuestion(btn.dataset.ask));
+      });
     } else {
       msgsEl.innerHTML = entry.messages.map((m) => {
         const isAr = /[\u0600-\u06FF]/.test(m.content || "");
-        const bodyHtml = m.role === "assistant" ? formatChatMessageHtml(m.content) : escapeHtml(m.content || "");
-        return `<div class="ai-msg ${m.role} ${isAr ? "rtl" : ""}">${bodyHtml}${m.provider ? `<div class="ai-msg-meta">AI Tutor (${escapeHtml(m.provider)})</div>` : ""}</div>`;
+        if (m.role === "user") {
+          return `<div class="ai-msg user ${isAr ? "rtl" : ""}">${escapeHtml(m.content || "")}</div>`;
+        }
+        const bodyHtml = formatChatMessageHtml(m.content);
+        return `
+          <div class="ai-gpt-turn">
+            <div class="ai-gpt-turn-head"><span class="ai-gpt-mini">${CHATGPT_SVG}</span><span>ChatGPT</span></div>
+            <div class="ai-msg assistant ${isAr ? "rtl" : ""}">${bodyHtml}</div>
+          </div>`;
       }).join("");
       if (aiChatSending) {
-        msgsEl.innerHTML += `<div class="ai-msg assistant">⏳ Thinking about your question...</div>`;
+        msgsEl.innerHTML += `
+          <div class="ai-gpt-turn">
+            <div class="ai-gpt-turn-head"><span class="ai-gpt-mini">${CHATGPT_SVG}</span><span>ChatGPT</span></div>
+            <div class="ai-msg assistant ai-typing"><span></span><span></span><span></span></div>
+          </div>`;
       }
       msgsEl.scrollTop = msgsEl.scrollHeight;
     }
@@ -3013,7 +3040,10 @@
     }
 
     const inputEl = document.getElementById("aiChatInput");
-    if (inputEl) inputEl.value = "";
+    if (inputEl) {
+      inputEl.value = "";
+      inputEl.style.height = "auto";
+    }
 
     const historyPayload = entry.messages.slice(-4).map((m) => ({ role: m.role, content: m.content }));
     entry.messages.push({ role: "user", content: q });
