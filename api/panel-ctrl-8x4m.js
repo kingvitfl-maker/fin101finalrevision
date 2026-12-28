@@ -4,7 +4,9 @@ import {
   corsHeaders,
   createAdminSessionToken,
   getClientIp,
+  getNetworkKey,
   readAnalyticsState,
+  readNetworkChatState,
   verifyAdminKey,
   verifyAdminSession,
   verifyTurnstileToken,
@@ -209,6 +211,40 @@ export async function POST(request) {
       await writeAnalyticsState(state);
     }
     return Response.json({ ok: true, action: "deleted", ip }, { status: 200, headers });
+  }
+
+  if (body.action === "get_chats") {
+    const ip = normalizeIp(body.ip);
+    if (!ip) {
+      return Response.json({ error: "Missing IP." }, { status: 400, headers });
+    }
+    const netKey = getNetworkKey(ip);
+    const netState = await readNetworkChatState(netKey);
+    const threads = Object.entries(netState.sections || {})
+      .filter(([, v]) => v && Array.isArray(v.messages) && v.messages.length > 0)
+      .map(([k, v]) => ({
+        key: k,
+        title: v.title || k.toUpperCase(),
+        used: Number(v.used) || 0,
+        updatedAt: v.updatedAt || null,
+        messages: v.messages.map((m) => ({
+          role: m.role === "user" ? "user" : "assistant",
+          content: String(m.content || ""),
+          provider: m.provider || "",
+        })),
+      }))
+      .sort((a, b) => (Number(b.updatedAt) || 0) - (Number(a.updatedAt) || 0));
+
+    return Response.json(
+      {
+        ok: true,
+        ip,
+        netKey,
+        isBlocked: !!state.blockedIps?.[ip],
+        threads,
+      },
+      { status: 200, headers }
+    );
   }
 
   if (body.action === "clear_logs") {
