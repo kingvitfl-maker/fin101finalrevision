@@ -196,7 +196,7 @@ export async function GET(request) {
     }
     const adminModels = adminVip ? getAdminModelChoices() : undefined;
     return Response.json(
-      { ok: true, limit: CHAPTER_LIMIT, isAdmin: adminVip, unlimited: hasUnlimited, models: adminModels, deletedKeys: netState.deletedKeys || {}, sections },
+      { ok: true, limit: CHAPTER_LIMIT, isAdmin: adminVip, unlimited: hasUnlimited, models: adminModels, quotaResetAt: Number(netState.quotaResetAt) || 0, deletedKeys: netState.deletedKeys || {}, sections },
       { status: 200, headers }
     );
   } catch {
@@ -230,6 +230,7 @@ export async function POST(request) {
     if (body.action === "sync" && body.sections && typeof body.sections === "object") {
       const netState = await readNetworkChatState(netKey);
       if (!netState.deletedKeys || typeof netState.deletedKeys !== "object") netState.deletedKeys = {};
+      const quotaResetAt = Number(netState.quotaResetAt) || 0;
       const now = Date.now();
       let changed = false;
       for (const [rawKey, rawVal] of Object.entries(body.sections)) {
@@ -242,7 +243,7 @@ export async function POST(request) {
         const entry = normalizeSectionEntry(netState, sKey);
         const tombstone = Math.max(delAt, Number(entry.clearedAt) || 0);
         const inUsed = Math.max(0, Math.min(CHAPTER_LIMIT, Math.round(Number(rawVal.used) || 0)));
-        if (inUsed > (entry.used || 0)) {
+        if (inUsed > (entry.used || 0) && (!quotaResetAt || inUpdatedAt > quotaResetAt)) {
           entry.used = inUsed;
           changed = true;
         }
@@ -296,7 +297,7 @@ export async function POST(request) {
           messages: Array.isArray(v.messages) ? v.messages.slice(-MAX_MSGS_PER_SECTION) : [],
         };
       }
-      return Response.json({ ok: true, limit: CHAPTER_LIMIT, isAdmin: adminVip, unlimited: hasUnlimited, deletedKeys: netState.deletedKeys || {}, sections }, { status: 200, headers });
+      return Response.json({ ok: true, limit: CHAPTER_LIMIT, isAdmin: adminVip, unlimited: hasUnlimited, quotaResetAt, deletedKeys: netState.deletedKeys || {}, sections }, { status: 200, headers });
     }
 
     if (body.action === "delete_turn") {

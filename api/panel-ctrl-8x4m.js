@@ -14,6 +14,7 @@ import {
   verifyAdminSession,
   verifyTurnstileToken,
   writeAnalyticsState,
+  writeNetworkChatState,
 } from "./_store.js";
 
 const ACTIVE_WINDOW_MS = 90_000;
@@ -319,6 +320,26 @@ export async function POST(request) {
     }
     await writeAnalyticsState(state);
     return Response.json({ ok: true, action: "renamed", ip, name }, { status: 200, headers });
+  }
+
+  if (body.action === "reset_limit") {
+    const ip = normalizeIp(body.ip);
+    if (!ip) return Response.json({ error: "Missing IP." }, { status: 400, headers });
+    const netKey = getNetworkKey(ip);
+    const netState = await readNetworkChatState(netKey);
+    const now = Date.now();
+    const dayMs = 24 * 60 * 60 * 1000;
+    netState.quotaResetAt = now;
+    if (netState.sections && typeof netState.sections === "object") {
+      for (const entry of Object.values(netState.sections)) {
+        if (entry && typeof entry === "object") {
+          entry.used = 0;
+          entry.resetAt = now + dayMs;
+        }
+      }
+    }
+    await writeNetworkChatState(netKey, netState);
+    return Response.json({ ok: true, action: "reset_limit", ip, netKey, quotaResetAt: now }, { status: 200, headers });
   }
 
   if (body.action === "clear_logs") {

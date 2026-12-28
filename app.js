@@ -3953,8 +3953,21 @@
       const localStore = loadAiChatStore();
       const localDelMap = loadDeletedChatMap();
       const remoteDelMap = (data.deletedKeys && typeof data.deletedKeys === "object") ? data.deletedKeys : {};
+      const remoteQuotaResetAt = Number(data.quotaResetAt) || 0;
+      const localQuotaResetAt = Number(localStorage.getItem("fin101_quota_reset_at") || 0);
       const now = Date.now();
       let remoteSections = data.sections;
+
+      // If admin reset this network's quota, zero out any stale local usage older than the reset
+      if (remoteQuotaResetAt > localQuotaResetAt) {
+        for (const loc of Object.values(localStore)) {
+          if (loc && typeof loc === "object" && (Number(loc.updatedAt) || 0) <= remoteQuotaResetAt) {
+            loc.used = 0;
+            loc.resetAt = now + AI_CHAT_DAY_MS;
+          }
+        }
+        try { localStorage.setItem("fin101_quota_reset_at", String(remoteQuotaResetAt)); } catch {}
+      }
 
       // Apply remote deletion tombstones to localStore first
       for (const [dk, ts] of Object.entries(remoteDelMap)) {
@@ -3977,7 +3990,8 @@
         const tombstone = Math.max(Number(localDelMap[k]) || 0, Number(remoteDelMap[k]) || 0);
         if (tombstone && (Number(loc.updatedAt) || 0) <= tombstone) return false;
         const rem = remoteSections[k];
-        const locUsed = Number(loc.used) || 0;
+        const quotaAllowed = !remoteQuotaResetAt || (Number(loc.updatedAt) || 0) > remoteQuotaResetAt;
+        const locUsed = quotaAllowed ? (Number(loc.used) || 0) : 0;
         const locMsgs = Array.isArray(loc.messages) ? loc.messages.length : 0;
         if (!rem) return locUsed > 0 || locMsgs > 0;
         if ((Number(rem.clearedAt) || 0) >= (Number(loc.updatedAt) || 0)) return false;
@@ -4009,8 +4023,11 @@
         const useRemoteMsgs = Array.isArray(remote.messages)
           ? (localCleared > (Number(remote.updatedAt) || 0) ? [] : remote.messages)
           : (local.messages || []);
+        const localUsedVal = (remoteQuotaResetAt && (Number(local.updatedAt) || 0) <= remoteQuotaResetAt)
+          ? 0
+          : (Number(local.used) || 0);
         merged[k] = {
-          used: Math.max(Number(local.used) || 0, Number(remote.used) || 0),
+          used: Math.max(localUsedVal, Number(remote.used) || 0),
           resetAt: remote.resetAt || local.resetAt || (Date.now() + AI_CHAT_DAY_MS),
           title: remote.title || local.title || "",
           updatedAt: Math.max(Number(local.updatedAt) || 0, Number(remote.updatedAt) || 0),
