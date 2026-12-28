@@ -2794,22 +2794,25 @@
     const drawer = document.createElement("aside");
     drawer.id = "aiTutorDrawer";
     drawer.className = "ai-tutor-drawer";
-    drawer.setAttribute("aria-label", "ChatGPT Study Tutor");
+    drawer.setAttribute("aria-label", "ChatGPT");
     drawer.innerHTML = `
       <div class="ai-drawer-head">
         <div class="ai-drawer-head-top">
           <div class="ai-drawer-title">
-            <span class="ai-gpt-logo">${CHATGPT_SVG}</span>
+            <button class="ai-drawer-icon-btn" id="aiHistoryBtn" type="button" title="Recents (Past chats)" aria-label="Recents">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="3"/><line x1="9" y1="3" x2="9" y2="21"/></svg>
+            </button>
             <div class="ai-title-stack">
-              <div class="ai-title-row"><span>ChatGPT</span><span class="ai-model-tag">FIN101</span></div>
-              <div class="ai-ctx-sub" id="aiCtxPill">Reading FIN101 Study Hub</div>
+              <div class="ai-title-row"><span>ChatGPT</span></div>
+              <div class="ai-ctx-sub" id="aiCtxPill">FIN101 Study Hub</div>
             </div>
           </div>
           <div class="ai-drawer-head-btns">
             <span class="ai-quota-pill" id="aiQuotaPill">10/10</span>
-            <button class="ai-drawer-icon-btn" id="aiHistoryBtn" type="button" title="Your past chats">☰</button>
-            <button class="ai-drawer-icon-btn" id="aiClearChatBtn" type="button" title="New chat">↺</button>
-            <button class="ai-drawer-icon-btn" id="aiCloseDrawerBtn" type="button" title="Close">×</button>
+            <button class="ai-drawer-icon-btn" id="aiClearChatBtn" type="button" title="New chat" aria-label="New chat">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg>
+            </button>
+            <button class="ai-drawer-icon-btn" id="aiCloseDrawerBtn" type="button" title="Close" aria-label="Close">×</button>
           </div>
         </div>
       </div>
@@ -2817,11 +2820,11 @@
       <div class="ai-drawer-msgs" id="aiDrawerMsgs"></div>
       <form class="ai-drawer-form" id="aiChatForm">
         <div class="ai-composer">
-          <textarea id="aiChatInput" class="ai-drawer-input" rows="1" placeholder="Message ChatGPT..."></textarea>
+          <textarea id="aiChatInput" class="ai-drawer-input" rows="1" placeholder="Ask ChatGPT"></textarea>
           <button id="aiChatSendBtn" class="ai-drawer-send" type="submit" aria-label="Send message">↑</button>
         </div>
         <div class="ai-drawer-note">
-          <span id="aiNoteTxt">ChatGPT reads this page · 10 Qs/chapter</span>
+          <span id="aiNoteTxt">ChatGPT · 10 questions per chapter</span>
           <span>EN / عربي</span>
         </div>
       </form>`;
@@ -2990,21 +2993,21 @@
 
         histPanel.innerHTML = `
           <div class="ai-hist-head">
-            <span>💬 Your Chats (${chats.length})</span>
+            <span>Recents</span>
             ${aiSelectedSectionKey && aiSelectedSectionKey !== pageCtx.sectionKey ? `<button class="ai-hist-cur-btn" id="aiBackToPageChatBtn" type="button">Current Page</button>` : ""}
           </div>
           ${!chats.length
-            ? `<div class="ai-hist-empty">No past chats yet — ask ChatGPT anything to start!</div>`
+            ? `<div class="ai-hist-empty">No chats</div>`
             : `<div class="ai-hist-list">${chats.map(([k, v]) => {
                 const lastUser = [...v.messages].reverse().find((m) => m.role === "user") || v.messages[v.messages.length - 1];
-                const preview = (lastUser?.content || "").replace(/\s+/g, " ").slice(0, 62);
+                const preview = (lastUser?.content || "").replace(/\s+/g, " ").slice(0, 58);
                 const title = v.title || k.toUpperCase();
                 const isAct = k === activeKey;
                 return `
                   <button class="ai-hist-item ${isAct ? "active" : ""}" data-hkey="${escapeHtml(k)}" type="button">
                     <div class="ai-hist-top">
                       <strong>${escapeHtml(title)}</strong>
-                      <span>${v.messages.length} msgs</span>
+                      <span>${v.messages.length}</span>
                     </div>
                     <div class="ai-hist-prev">${escapeHtml(preview)}</div>
                   </button>`;
@@ -3035,14 +3038,14 @@
     if (inputEl) {
       inputEl.disabled = remaining <= 0;
       inputEl.placeholder = remaining <= 0
-        ? "Chapter limit reached (10/10) — switch chapter"
-        : "Message ChatGPT...";
+        ? "Chapter limit reached (10/10)"
+        : "Ask ChatGPT";
     }
     if (sendBtn) sendBtn.disabled = disabled;
     if (noteEl) {
       noteEl.textContent = remaining <= 0
         ? "Chapter limit reached (10/10) · switch chapter"
-        : `ChatGPT · ${remaining} of ${AI_CHAT_LIMIT} questions left here`;
+        : `ChatGPT · ${remaining} of ${AI_CHAT_LIMIT} left on this chapter`;
     }
 
     const msgsEl = document.getElementById("aiDrawerMsgs");
@@ -3050,21 +3053,20 @@
     if (!entry.messages.length) {
       msgsEl.innerHTML = `
         <div class="ai-welcome">
-          <div class="ai-welcome-logo">${CHATGPT_SVG}</div>
-          <div class="ai-welcome-title">How can I help you study?</div>
-          <div class="ai-welcome-sub">Currently reading <strong>${escapeHtml(activeTitle)}</strong></div>
+          <div class="ai-welcome-title">What’s on your mind today?</div>
+          <div class="ai-welcome-sub">${escapeHtml(activeTitle)}</div>
           <div class="ai-welcome-cards">
             <button class="ai-prompt-card" type="button" data-ask="Explain this page simply in clear bullet points.">
-              <span class="ai-pc-ico">✨</span>
-              <span class="ai-pc-txt"><strong>Explain this page</strong><small>Simple key points &amp; summary</small></span>
+              <svg class="ai-pc-svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.9 5.8L20 11l-6.1 2.2L12 19l-1.9-5.8L4 11l6.1-2.2z"/></svg>
+              <span>Explain this page simply</span>
             </button>
             <button class="ai-prompt-card" type="button" data-ask="اشرحلي الجزء ده ببساطة بالمصري مع مثال سريع">
-              <span class="ai-pc-ico">💡</span>
-              <span class="ai-pc-txt" dir="rtl" style="text-align:right;"><strong>اشرحلي الجزء ده ببساطة</strong><small>شرح مصري سهل مع مثال سريع</small></span>
+              <svg class="ai-pc-svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg>
+              <span>اشرحلي الجزء ده ببساطة بالمصري</span>
             </button>
             <button class="ai-prompt-card" type="button" data-ask="What are the top exam traps in this section?">
-              <span class="ai-pc-ico">🎯</span>
-              <span class="ai-pc-txt"><strong>Top exam traps here</strong><small>Avoid common FIN101 mistakes</small></span>
+              <svg class="ai-pc-svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+              <span>Top exam traps in this chapter</span>
             </button>
           </div>
         </div>`;
