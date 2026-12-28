@@ -2252,8 +2252,14 @@ body.sidebar-collapsed .quiz-bottom-bar {
   flex-direction: column;
   gap: 3px;
 }
+.ai-hist-row {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
 .ai-hist-item {
-  width: 100%;
+  flex: 1;
+  min-width: 0;
   text-align: left;
   padding: 8px 11px;
   border-radius: 10px;
@@ -2265,6 +2271,28 @@ body.sidebar-collapsed .quiz-bottom-bar {
 }
 .ai-hist-item:hover { background: rgba(255, 255, 255, 0.08); }
 .ai-hist-item.active { background: #1B1B1B; }
+.ai-hist-del-btn {
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  border: none;
+  background: transparent;
+  color: #777777;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  transition: background 0.15s ease, color 0.15s ease;
+}
+.ai-hist-del-btn:hover {
+  background: rgba(248, 113, 113, 0.16);
+  color: #FCA5A5;
+}
+.ai-drawer-icon-btn.del-btn:hover {
+  background: rgba(248, 113, 113, 0.16);
+  color: #FCA5A5;
+}
 .ai-hist-top {
   display: flex;
   justify-content: space-between;

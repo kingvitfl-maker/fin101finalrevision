@@ -2872,8 +2872,8 @@
             <button class="ai-drawer-icon-btn" id="aiExpandDrawerBtn" type="button" title="Full screen" aria-label="Toggle full screen">
               <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/><line x1="21" y1="3" x2="14" y2="10"/><line x1="3" y1="21" x2="10" y2="14"/></svg>
             </button>
-            <button class="ai-drawer-icon-btn" id="aiClearChatBtn" type="button" title="New chat" aria-label="New chat">
-              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg>
+            <button class="ai-drawer-icon-btn del-btn" id="aiClearChatBtn" type="button" title="Delete chat" aria-label="Delete chat">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/></svg>
             </button>
             <button class="ai-drawer-icon-btn" id="aiCloseDrawerBtn" type="button" title="Close" aria-label="Close">×</button>
           </div>
@@ -2983,20 +2983,30 @@
       syncAiTutorUI();
     });
 
-    document.getElementById("aiClearChatBtn").addEventListener("click", () => {
-      const ctx = getCurrentTutorContext();
-      const targetKey = aiSelectedSectionKey || ctx.sectionKey;
+    function deleteChatSection(targetKey) {
       const { store, entry } = getSectionChatData(targetKey);
       entry.messages = [];
       store[targetKey] = entry;
       saveAiChatStore(store);
-      aiHistoryOpen = false;
+      delete _chatScrollMap[targetKey];
+      _lastRenderedChatSig = "";
       syncAiTutorUI();
       fetch("/api/chat", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ action: "clear", sectionKey: targetKey }),
       }).catch(() => {});
+    }
+    window._fin101DeleteChatSection = deleteChatSection;
+
+    document.getElementById("aiClearChatBtn").addEventListener("click", () => {
+      const ctx = getCurrentTutorContext();
+      const targetKey = aiSelectedSectionKey || ctx.sectionKey;
+      const { entry } = getSectionChatData(targetKey);
+      if (!entry.messages.length) return;
+      if (!confirm("Delete this chat? (Your chapter question limit stays the same)")) return;
+      aiHistoryOpen = false;
+      deleteChatSection(targetKey);
     });
 
     const inputEl = document.getElementById("aiChatInput");
@@ -3161,13 +3171,18 @@
                 const title = v.title || k.toUpperCase();
                 const isAct = k === activeKey;
                 return `
-                  <button class="ai-hist-item ${isAct ? "active" : ""}" data-hkey="${escapeHtml(k)}" type="button">
-                    <div class="ai-hist-top">
-                      <strong>${escapeHtml(title)}</strong>
-                      <span>${v.messages.length}</span>
-                    </div>
-                    <div class="ai-hist-prev">${escapeHtml(preview)}</div>
-                  </button>`;
+                  <div class="ai-hist-row">
+                    <button class="ai-hist-item ${isAct ? "active" : ""}" data-hkey="${escapeHtml(k)}" type="button">
+                      <div class="ai-hist-top">
+                        <strong>${escapeHtml(title)}</strong>
+                        <span>${v.messages.length}</span>
+                      </div>
+                      <div class="ai-hist-prev">${escapeHtml(preview)}</div>
+                    </button>
+                    <button class="ai-hist-del-btn" data-hdel="${escapeHtml(k)}" type="button" title="Delete chat" aria-label="Delete chat">
+                      <svg width="13.5" height="13.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/></svg>
+                    </button>
+                  </div>`;
               }).join("")}</div>`}`;
 
         const curBtn = document.getElementById("aiBackToPageChatBtn");
@@ -3183,6 +3198,14 @@
             aiSelectedSectionKey = btn.dataset.hkey === pageCtx.sectionKey ? null : btn.dataset.hkey;
             aiHistoryOpen = false;
             syncAiTutorUI();
+          });
+        });
+        histPanel.querySelectorAll("[data-hdel]").forEach((btn) => {
+          btn.addEventListener("click", (e) => {
+            e.stopPropagation();
+            const k = btn.dataset.hdel;
+            if (!confirm("Delete this chat?")) return;
+            if (window._fin101DeleteChatSection) window._fin101DeleteChatSection(k);
           });
         });
       }
