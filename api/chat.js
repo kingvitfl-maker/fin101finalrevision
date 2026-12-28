@@ -153,6 +153,58 @@ export async function POST(request) {
 
     const sectionKey = String(body.sectionKey || "general").replace(/[^a-zA-Z0-9_-]/g, "").slice(0, 32) || "general";
 
+    // Sync/merge existing local chats & quota into the network Blob (e.g., migrating earlier device chats)
+    if (body.action === "sync" && body.sections && typeof body.sections === "object") {
+      const netState = await readNetworkChatState(netKey);
+      const now = Date.now();
+      let changed = false;
+      for (const [rawKey, rawVal] of Object.entries(body.sections)) {
+        const sKey = String(rawKey || "").replace(/[^a-zA-Z0-9_-]/g, "").slice(0, 32);
+        if (!sKey || !rawVal || typeof rawVal !== "object") continue;
+        if (rawVal.resetAt && now > Number(rawVal.resetAt)) continue;
+        const entry = normalizeSectionEntry(netState, sKey);
+        const inUsed = Math.max(0, Math.min(CHAPTER_LIMIT, Math.round(Number(rawVal.used) || 0)));
+        if (inUsed > (entry.used || 0)) {
+          entry.used = inUsed;
+          changed = true;
+        }
+        if (rawVal.title && !entry.title) {
+          entry.title = String(rawVal.title).slice(0, 180);
+          changed = true;
+        }
+        const inMsgs = Array.isArray(rawVal.messages)
+          ? rawVal.messages
+              .filter((m) => m && (m.role === "user" || m.role === "assistant") && typeof m.content === "string")
+              .map((m) => ({
+                role: m.role,
+                content: m.content.slice(0, 3500),
+                ...(m.role === "assistant" ? { provider: "ChatGPT" } : {}),
+              }))
+              .slice(-MAX_MSGS_PER_SECTION)
+          : [];
+        if (inMsgs.length > entry.messages.length) {
+          entry.messages = inMsgs;
+          entry.updatedAt = Math.max(entry.updatedAt || 0, Number(rawVal.updatedAt) || now);
+          changed = true;
+        }
+      }
+      if (changed) {
+        await writeNetworkChatState(netKey, netState);
+      }
+      const sections = {};
+      for (const [k, v] of Object.entries(netState.sections || {})) {
+        if (!v || (v.resetAt && now > v.resetAt)) continue;
+        sections[k] = {
+          used: Number(v.used) || 0,
+          resetAt: v.resetAt || now + CHAPTER_WINDOW_MS,
+          title: v.title || "",
+          updatedAt: v.updatedAt || now,
+          messages: Array.isArray(v.messages) ? v.messages.slice(-MAX_MSGS_PER_SECTION) : [],
+        };
+      }
+      return Response.json({ ok: true, limit: CHAPTER_LIMIT, sections }, { status: 200, headers });
+    }
+
     // Allow clearing visible chat messages on the network without resetting the quota
     if (body.action === "clear") {
       const netState = await readNetworkChatState(netKey);

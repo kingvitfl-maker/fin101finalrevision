@@ -3359,11 +3359,40 @@
       if (!res.ok) return;
       const data = await res.json().catch(() => null);
       if (!data || !data.sections || typeof data.sections !== "object") return;
-      const store = loadAiChatStore();
-      for (const [k, remote] of Object.entries(data.sections)) {
+
+      const localStore = loadAiChatStore();
+      const now = Date.now();
+      let remoteSections = data.sections;
+
+      // Check if this device has local chats/quota not yet persisted on the network Blob
+      const needsUpload = Object.entries(localStore).some(([k, loc]) => {
+        if (!loc || (loc.resetAt && now > loc.resetAt)) return false;
+        const rem = remoteSections[k];
+        const locUsed = Number(loc.used) || 0;
+        const locMsgs = Array.isArray(loc.messages) ? loc.messages.length : 0;
+        if (!rem) return locUsed > 0 || locMsgs > 0;
+        return locUsed > (Number(rem.used) || 0) || locMsgs > (Array.isArray(rem.messages) ? rem.messages.length : 0);
+      });
+
+      if (needsUpload) {
+        const upRes = await fetch("/api/chat", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ action: "sync", sections: localStore }),
+        });
+        if (upRes.ok) {
+          const upData = await upRes.json().catch(() => null);
+          if (upData && upData.sections && typeof upData.sections === "object") {
+            remoteSections = upData.sections;
+          }
+        }
+      }
+
+      const merged = { ...localStore };
+      for (const [k, remote] of Object.entries(remoteSections)) {
         if (!remote || typeof remote !== "object") continue;
-        const local = store[k] || {};
-        store[k] = {
+        const local = merged[k] || {};
+        merged[k] = {
           used: Math.max(Number(local.used) || 0, Number(remote.used) || 0),
           resetAt: remote.resetAt || local.resetAt || (Date.now() + AI_CHAT_DAY_MS),
           title: remote.title || local.title || "",
@@ -3371,7 +3400,7 @@
           messages: Array.isArray(remote.messages) ? remote.messages : (local.messages || []),
         };
       }
-      saveAiChatStore(store);
+      saveAiChatStore(merged);
       syncAiTutorUI();
     } catch {
       // Ignore network errors so offline study still works
@@ -3379,6 +3408,11 @@
       _netChatSyncing = false;
     }
   }
+
+  window.addEventListener("focus", () => syncNetworkChatStore());
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "visible") syncNetworkChatStore();
+  });
 
   let _scoreSyncTimer = null;
 
