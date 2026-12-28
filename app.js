@@ -2787,7 +2787,7 @@
     fab.id = "aiTutorFab";
     fab.className = "ai-tutor-fab";
     fab.type = "button";
-    fab.innerHTML = `<span class="ai-gpt-ico">${CHATGPT_SVG}</span><span class="ai-fab-lbl">ChatGPT</span><span class="ai-tutor-fab-badge" id="aiFabBadge">10</span>`;
+    fab.innerHTML = `<span class="ai-gpt-ico">${CHATGPT_SVG}</span><span class="ai-fab-lbl">Ask ChatGPT</span><span class="ai-tutor-fab-badge" id="aiFabBadge">10</span>`;
     document.body.appendChild(fab);
 
     const bd = document.createElement("div");
@@ -2835,13 +2835,53 @@
       </form>`;
     document.body.appendChild(drawer);
 
+    function syncMobileDrawerViewport() {
+      if (!aiChatOpen || window.innerWidth > 640) {
+        drawer.style.height = "";
+        drawer.style.top = "";
+        drawer.style.bottom = "";
+        drawer.classList.remove("kb-open");
+        return;
+      }
+      const vv = window.visualViewport;
+      if (vv) {
+        const h = Math.max(260, Math.round(vv.height));
+        const top = Math.max(0, Math.round(vv.offsetTop));
+        const kbOpen = (window.innerHeight - vv.height) > 110 || document.activeElement === document.getElementById("aiChatInput");
+        drawer.style.height = h + "px";
+        drawer.style.top = top + "px";
+        drawer.style.bottom = "auto";
+        drawer.classList.toggle("kb-open", kbOpen);
+        if (kbOpen) {
+          const msgsEl = document.getElementById("aiDrawerMsgs");
+          if (msgsEl) msgsEl.scrollTop = msgsEl.scrollHeight;
+        }
+      } else {
+        const kbOpen = document.activeElement === document.getElementById("aiChatInput");
+        drawer.classList.toggle("kb-open", kbOpen);
+      }
+    }
+
+    if (window.visualViewport) {
+      window.visualViewport.addEventListener("resize", syncMobileDrawerViewport);
+      window.visualViewport.addEventListener("scroll", syncMobileDrawerViewport);
+    }
+    window.addEventListener("resize", syncMobileDrawerViewport);
+
     function setDrawerOpen(open) {
       aiChatOpen = open;
       drawer.classList.toggle("open", open);
       bd.classList.toggle("open", open);
+      document.body.classList.toggle("ai-drawer-open", open);
       if (open) {
         syncAiTutorUI();
-        setTimeout(() => document.getElementById("aiChatInput")?.focus(), 180);
+        syncMobileDrawerViewport();
+        if (window.innerWidth > 640) {
+          setTimeout(() => document.getElementById("aiChatInput")?.focus(), 180);
+        }
+      } else {
+        document.getElementById("aiChatInput")?.blur();
+        syncMobileDrawerViewport();
       }
     }
 
@@ -2869,9 +2909,17 @@
     });
 
     const inputEl = document.getElementById("aiChatInput");
+    inputEl.addEventListener("focus", () => {
+      syncMobileDrawerViewport();
+      setTimeout(syncMobileDrawerViewport, 120);
+      setTimeout(syncMobileDrawerViewport, 320);
+    });
+    inputEl.addEventListener("blur", () => {
+      setTimeout(syncMobileDrawerViewport, 120);
+    });
     inputEl.addEventListener("input", () => {
       inputEl.style.height = "auto";
-      inputEl.style.height = Math.min(110, Math.max(24, inputEl.scrollHeight)) + "px";
+      inputEl.style.height = Math.min(window.innerWidth <= 640 ? 92 : 110, Math.max(22, inputEl.scrollHeight)) + "px";
     });
     inputEl.addEventListener("keydown", (e) => {
       if (e.key === "Enter" && !e.shiftKey) {
