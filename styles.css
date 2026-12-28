@@ -2881,12 +2881,11 @@ body.sidebar-collapsed .quiz-bottom-bar {
   padding: 0 8px;
 }
 
-body.ai-drawer-open {
-  overflow: hidden;
-  overscroll-behavior: none;
-}
-
 @media (max-width: 960px) {
+  body.ai-drawer-open {
+    overflow: hidden;
+    overscroll-behavior: none;
+  }
   .ai-tutor-fab {
     right: 12px;
     bottom: calc(84px + env(safe-area-inset-bottom, 0px) + var(--vv-bottom-gap, 0px));
