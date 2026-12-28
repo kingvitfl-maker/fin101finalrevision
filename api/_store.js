@@ -1,5 +1,4 @@
-// Shared Private Blob Storage Helper for FIN101 Visitor Analytics & IP Blocking
-import { get, put } from "@vercel/blob";
+// Shared Cloudflare D1 Storage Helper (via Worker) for FIN101 Visitor Analytics, IP Blocking & Shared Chats
 import crypto from "node:crypto";
 
 const STATE_PATH = "admin/analytics-state.json";
@@ -8,6 +7,36 @@ const MAX_VISITORS = 800;
 let memCache = null;
 
 const DEFAULT_ADMIN_IPS = ["197.48.146.59"];
+
+async function cfStoreGet(key) {
+  const baseUrl = (process.env.CF_STORE_URL || "").replace(/\/+$/, "");
+  const secret = process.env.CF_STORE_SECRET || "";
+  if (!baseUrl || !secret) return null;
+  const res = await fetch(`${baseUrl}/kv?k=${encodeURIComponent(key)}`, {
+    method: "GET",
+    headers: { Authorization: `Bearer ${secret}` },
+    signal: AbortSignal.timeout(8000),
+  });
+  if (res.status === 404) return null;
+  if (!res.ok) throw new Error(`CF store GET ${res.status}`);
+  return await res.json();
+}
+
+async function cfStorePut(key, data) {
+  const baseUrl = (process.env.CF_STORE_URL || "").replace(/\/+$/, "");
+  const secret = process.env.CF_STORE_SECRET || "";
+  if (!baseUrl || !secret) return;
+  const res = await fetch(`${baseUrl}/kv?k=${encodeURIComponent(key)}`, {
+    method: "PUT",
+    headers: {
+      "Content-Type": "application/json",
+      Authorization: `Bearer ${secret}`,
+    },
+    body: JSON.stringify(data),
+    signal: AbortSignal.timeout(8000),
+  });
+  if (!res.ok) throw new Error(`CF store PUT ${res.status}`);
+}
 
 export function emptyState() {
   return {
@@ -83,17 +112,13 @@ function chatBlobPath(netKey) {
 export async function readNetworkChatState(netKey) {
   const path = chatBlobPath(netKey);
   try {
-    const result = await get(path, { access: "private", useCache: false });
-    if (result && result.statusCode === 200 && result.stream) {
-      const text = await new Response(result.stream).text();
-      const parsed = JSON.parse(text);
-      if (parsed && typeof parsed === "object" && parsed.sections && typeof parsed.sections === "object") {
-        chatMemCache.set(netKey, parsed);
-        return parsed;
-      }
+    const parsed = await cfStoreGet(path);
+    if (parsed && typeof parsed === "object" && parsed.sections && typeof parsed.sections === "object") {
+      chatMemCache.set(netKey, parsed);
+      return parsed;
     }
   } catch {
-    // Fallback to memory cache if blob does not exist yet
+    // Fallback to memory cache if store error occurs
   }
   const cached = chatMemCache.get(netKey);
   if (cached) return cached;
@@ -112,14 +137,9 @@ export async function writeNetworkChatState(netKey, data) {
     if (firstKey) chatMemCache.delete(firstKey);
   }
   try {
-    await put(path, JSON.stringify(data), {
-      access: "private",
-      contentType: "application/json",
-      allowOverwrite: true,
-      addRandomSuffix: false,
-    });
+    await cfStorePut(path, data);
   } catch {
-    // Keep in-memory cache even if transient blob error occurs
+    // Keep in-memory cache even if transient store error occurs
   }
   return data;
 }
@@ -226,26 +246,22 @@ export function corsHeaders(methods = "GET, POST, OPTIONS") {
 
 export async function readAnalyticsState() {
   try {
-    const result = await get(STATE_PATH, { access: "private", useCache: false });
-    if (result && result.statusCode === 200 && result.stream) {
-      const text = await new Response(result.stream).text();
-      const parsed = JSON.parse(text);
-      if (parsed && typeof parsed === "object") {
-        memCache = {
-          totalVisits: Number(parsed.totalVisits) || 0,
-          visitors: parsed.visitors && typeof parsed.visitors === "object" ? parsed.visitors : {},
-          blockedIps: parsed.blockedIps && typeof parsed.blockedIps === "object" ? parsed.blockedIps : {},
-          adminIps: Array.isArray(parsed.adminIps) ? parsed.adminIps : [...DEFAULT_ADMIN_IPS],
-          adminVipDisabled: parsed.adminVipDisabled && typeof parsed.adminVipDisabled === "object" ? parsed.adminVipDisabled : {},
-          vipIps: parsed.vipIps && typeof parsed.vipIps === "object" ? parsed.vipIps : {},
-          visitorNames: parsed.visitorNames && typeof parsed.visitorNames === "object" ? parsed.visitorNames : {},
-          updatedAt: parsed.updatedAt || new Date().toISOString(),
-        };
-        return memCache;
-      }
+    const parsed = await cfStoreGet(STATE_PATH);
+    if (parsed && typeof parsed === "object") {
+      memCache = {
+        totalVisits: Number(parsed.totalVisits) || 0,
+        visitors: parsed.visitors && typeof parsed.visitors === "object" ? parsed.visitors : {},
+        blockedIps: parsed.blockedIps && typeof parsed.blockedIps === "object" ? parsed.blockedIps : {},
+        adminIps: Array.isArray(parsed.adminIps) ? parsed.adminIps : [...DEFAULT_ADMIN_IPS],
+        adminVipDisabled: parsed.adminVipDisabled && typeof parsed.adminVipDisabled === "object" ? parsed.adminVipDisabled : {},
+        vipIps: parsed.vipIps && typeof parsed.vipIps === "object" ? parsed.vipIps : {},
+        visitorNames: parsed.visitorNames && typeof parsed.visitorNames === "object" ? parsed.visitorNames : {},
+        updatedAt: parsed.updatedAt || new Date().toISOString(),
+      };
+      return memCache;
     }
   } catch {
-    // Fallback to memory cache if blob not yet created or unavailable
+    // Fallback to memory cache if store unavailable
   }
   if (!memCache) memCache = emptyState();
   return memCache;
@@ -269,14 +285,9 @@ export async function writeAnalyticsState(state) {
   state.updatedAt = new Date().toISOString();
   memCache = state;
   try {
-    await put(STATE_PATH, JSON.stringify(state), {
-      access: "private",
-      contentType: "application/json",
-      allowOverwrite: true,
-      addRandomSuffix: false,
-    });
+    await cfStorePut(STATE_PATH, state);
   } catch {
-    // Keep memCache updated even if transient blob error occurs
+    // Keep memCache updated even if transient store error occurs
   }
   return state;
 }

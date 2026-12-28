@@ -4197,12 +4197,12 @@
         return;
       }
 
-      // Live heartbeat every 30s while tab is visible + instant leave beacon when tab closes
+      // Live heartbeat every 60s while tab is visible + instant leave beacon when tab closes
       setInterval(() => {
         if (document.visibilityState === "visible") {
           sendPresenceBeacon("heartbeat", true);
         }
-      }, 30000);
+      }, 60000);
       document.addEventListener("visibilitychange", () => {
         if (document.visibilityState === "hidden") {
           sendPresenceBeacon("leave", false);

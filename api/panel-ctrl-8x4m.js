@@ -17,7 +17,7 @@ import {
   writeNetworkChatState,
 } from "./_store.js";
 
-const ACTIVE_WINDOW_MS = 90_000;
+const ACTIVE_WINDOW_MS = 130_000;
 
 function normalizeIp(raw) {
   return String(raw || "").trim().slice(0, 64);
