@@ -15,13 +15,14 @@ export function emptyState() {
     visitors: {},
     blockedIps: {},
     adminIps: [...DEFAULT_ADMIN_IPS],
+    adminVipDisabled: {},
     vipIps: {},
     visitorNames: {},
     updatedAt: new Date().toISOString(),
   };
 }
 
-export function isAdminIp(ipRaw, state) {
+export function isTrueAdminIp(ipRaw, state) {
   const ip = String(ipRaw || "").trim();
   if (!ip || ip === "unknown") return false;
   if (DEFAULT_ADMIN_IPS.includes(ip)) return true;
@@ -29,9 +30,17 @@ export function isAdminIp(ipRaw, state) {
   return list.includes(ip);
 }
 
+export function isAdminIp(ipRaw, state) {
+  const ip = String(ipRaw || "").trim();
+  if (!isTrueAdminIp(ip, state)) return false;
+  if (state?.adminVipDisabled && state.adminVipDisabled[ip]) return false;
+  return true;
+}
+
 export function isVipCreditsIp(ipRaw, state) {
   const ip = String(ipRaw || "").trim();
   if (!ip || ip === "unknown") return false;
+  if (state?.adminVipDisabled && state.adminVipDisabled[ip]) return false;
   if (isAdminIp(ip, state)) return true;
   return !!(state?.vipIps && state.vipIps[ip]);
 }
@@ -227,6 +236,7 @@ export async function readAnalyticsState() {
           visitors: parsed.visitors && typeof parsed.visitors === "object" ? parsed.visitors : {},
           blockedIps: parsed.blockedIps && typeof parsed.blockedIps === "object" ? parsed.blockedIps : {},
           adminIps: Array.isArray(parsed.adminIps) ? parsed.adminIps : [...DEFAULT_ADMIN_IPS],
+          adminVipDisabled: parsed.adminVipDisabled && typeof parsed.adminVipDisabled === "object" ? parsed.adminVipDisabled : {},
           vipIps: parsed.vipIps && typeof parsed.vipIps === "object" ? parsed.vipIps : {},
           visitorNames: parsed.visitorNames && typeof parsed.visitorNames === "object" ? parsed.visitorNames : {},
           updatedAt: parsed.updatedAt || new Date().toISOString(),

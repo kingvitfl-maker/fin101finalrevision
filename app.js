@@ -3939,18 +3939,15 @@
       if (_deletingChatKeys.size > 0) return;
 
       const prevAdmin = aiIsAdmin;
-      if (data.unlimited) {
-        aiHasUnlimited = true;
+      aiHasUnlimited = !!data.unlimited;
+      aiIsAdmin = !!data.isAdmin;
+      if (aiIsAdmin && Array.isArray(data.models) && data.models.length) {
+        aiAdminModels = data.models;
+      } else if (!aiIsAdmin) {
+        aiAdminModels = [];
       }
-      if (data.isAdmin) {
-        aiIsAdmin = true;
-        aiHasUnlimited = true;
-        if (Array.isArray(data.models) && data.models.length) {
-          aiAdminModels = data.models;
-        }
-        if (!prevAdmin && state.view === "chapters") {
-          renderChapters();
-        }
+      if (prevAdmin !== aiIsAdmin && state.view === "chapters") {
+        renderChapters();
       }
 
       const localStore = loadAiChatStore();

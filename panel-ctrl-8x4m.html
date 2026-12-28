@@ -926,11 +926,9 @@
               ? `<span class="pill pill-vip">${ICONS.infinity} VIP</span>`
               : "";
 
-            const vipActionBtn = v.isAdmin
-              ? ""
-              : v.isVip
-              ? `<button class="btn btn-vip btn-sm" data-revoke-vip="${esc(v.ip)}" title="Revoke unlimited credits">${ICONS.infinity} Revoke</button>`
-              : `<button class="btn btn-sm" data-grant-vip="${esc(v.ip)}" data-vname="${esc(v.name || "")}" title="Grant unlimited credits">${ICONS.infinity} VIP</button>`;
+            const vipActionBtn = v.isVip
+              ? `<button class="btn btn-vip btn-sm" data-revoke-vip="${esc(v.ip)}" title="Revoke unlimited VIP access">${ICONS.infinity} Revoke</button>`
+              : `<button class="btn btn-sm" data-grant-vip="${esc(v.ip)}" data-vname="${esc(v.name || "")}" title="Grant unlimited VIP access">${ICONS.infinity} VIP</button>`;
 
             return `<tr>
               <td>${liveHtml}${viewSub}</td>

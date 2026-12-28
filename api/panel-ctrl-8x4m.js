@@ -6,6 +6,8 @@ import {
   getClientIp,
   getNetworkKey,
   isAdminIp,
+  isTrueAdminIp,
+  isVipCreditsIp,
   readAnalyticsState,
   readNetworkChatState,
   verifyAdminKey,
@@ -82,13 +84,15 @@ export async function GET(request) {
       }
 
       const isAdmin = isAdminIp(v.ip, state);
-      const isVip = !!vipMap[v.ip] || isAdmin;
+      const isTrueAdmin = isTrueAdminIp(v.ip, state);
+      const isVip = isVipCreditsIp(v.ip, state);
       const name = String(namesMap[v.ip] || vipMap[v.ip]?.name || "").trim();
 
       return {
         ...v,
         name,
         isAdmin,
+        isTrueAdmin,
         isVip,
         isOnline,
         tabState,
@@ -274,12 +278,16 @@ export async function POST(request) {
     }
     const name = String(body.name || "").trim().slice(0, 60);
     if (!state.vipIps || typeof state.vipIps !== "object") state.vipIps = {};
+    if (!state.adminVipDisabled || typeof state.adminVipDisabled !== "object") state.adminVipDisabled = {};
     if (!state.visitorNames || typeof state.visitorNames !== "object") state.visitorNames = {};
-    state.vipIps[ip] = {
-      ip,
-      name: name || state.visitorNames[ip] || "",
-      grantedAt: new Date().toISOString(),
-    };
+    delete state.adminVipDisabled[ip];
+    if (!isTrueAdminIp(ip, state)) {
+      state.vipIps[ip] = {
+        ip,
+        name: name || state.visitorNames[ip] || "",
+        grantedAt: new Date().toISOString(),
+      };
+    }
     if (name) state.visitorNames[ip] = name;
     await writeAnalyticsState(state);
     return Response.json({ ok: true, action: "granted_vip", ip, name: state.visitorNames[ip] || "" }, { status: 200, headers });
@@ -288,10 +296,14 @@ export async function POST(request) {
   if (body.action === "revoke_vip") {
     const ip = normalizeIp(body.ip);
     if (!ip) return Response.json({ error: "Missing IP." }, { status: 400, headers });
+    if (!state.adminVipDisabled || typeof state.adminVipDisabled !== "object") state.adminVipDisabled = {};
+    if (isTrueAdminIp(ip, state)) {
+      state.adminVipDisabled[ip] = true;
+    }
     if (state.vipIps && state.vipIps[ip]) {
       delete state.vipIps[ip];
-      await writeAnalyticsState(state);
     }
+    await writeAnalyticsState(state);
     return Response.json({ ok: true, action: "revoked_vip", ip }, { status: 200, headers });
   }
 
