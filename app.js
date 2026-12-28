@@ -646,6 +646,7 @@
     document.querySelectorAll("#chTabs .ch-tab").forEach((b) => {
       b.addEventListener("click", () => {
         state.chapterIdx = Number(b.dataset.idx);
+        aiSelectedSectionKey = null;
         saveState();
         renderChapters();
         window.scrollTo({ top: 0, behavior: "smooth" });
@@ -675,11 +676,12 @@
     });
     const prev = document.getElementById("prevChBtn");
     const next = document.getElementById("nextChBtn");
-    if (state.chapterIdx > 0) prev.addEventListener("click", () => { state.chapterIdx--; saveState(); renderChapters(); window.scrollTo({ top: 0, behavior: "smooth" }); });
+    if (state.chapterIdx > 0) prev.addEventListener("click", () => { state.chapterIdx--; aiSelectedSectionKey = null; saveState(); renderChapters(); window.scrollTo({ top: 0, behavior: "smooth" }); });
     if (mmOpened) {
       next.addEventListener("click", () => {
         if (hasNextCh) {
           state.chapterIdx++;
+          aiSelectedSectionKey = null;
           saveState();
           renderChapters();
           window.scrollTo({ top: 0, behavior: "smooth" });
@@ -688,6 +690,7 @@
         }
       });
     }
+    syncAiTutorUI();
   }
 
   // ==================== VIEW 3: 1:1 NOTEBOOKLM INTERACTIVE MIND MAPS ====================
@@ -1925,8 +1928,10 @@
     function switchQuizTab(tabName) {
       state.quizTab = tabName;
       state.quizFilter = "all";
+      aiSelectedSectionKey = null;
       saveState();
       renderQuiz(false);
+      syncAiTutorUI();
       window.scrollTo({ top: 0, behavior: "smooth" });
     }
 
