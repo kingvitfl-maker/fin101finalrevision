@@ -281,9 +281,11 @@ html[dir="ltr"] .sh-en { text-align: right; }
 }
 .topbar {
   position: sticky;
-  top: 10px;
+  top: 12px;
   z-index: 30;
-  margin: 10px 20px 2px;
+  width: calc(100% - 32px);
+  max-width: 590px;
+  margin: 12px auto 2px;
   padding: 6px 8px;
   border-radius: 999px;
   background: rgba(22, 24, 30, 0.62);
@@ -297,6 +299,16 @@ html[dir="ltr"] .sh-en { text-align: right; }
   justify-content: space-between;
   align-items: center;
   gap: 8px;
+  opacity: 1;
+  transform: translateY(0) scale(1);
+  transition:
+    transform 0.34s cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 0.26s ease;
+}
+body.dock-is-hidden .topbar:not(.searching) {
+  transform: translateY(-155%) scale(0.94);
+  opacity: 0;
+  pointer-events: none;
 }
 .topbar-right {
   display: flex;
@@ -428,9 +440,16 @@ body.sidebar-collapsed .mobile-menu-btn {
   background: rgba(255, 255, 255, 0.15);
 }
 .util-btn:active { transform: scale(0.95); }
+@media (max-width: 960px) {
+  .topbar {
+    width: calc(100% - 20px);
+    max-width: 420px;
+    margin: 10px auto 2px;
+  }
+}
 @media (max-width: 640px) {
   .topbar {
-    margin: 8px 10px 2px;
+    top: 8px;
     padding: 5px 6px;
   }
   .topbar.searching .topbar-brand,
