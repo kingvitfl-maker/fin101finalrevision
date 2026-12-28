@@ -1,4 +1,4 @@
-// FIN101 Visitor Tracker & IP Block Enforcer — POST /api/track
+// FIN101 Visitor Tracker, Live Presence, Time-on-Site & IP Block Enforcer — POST /api/track
 import {
   corsHeaders,
   getClientIp,
@@ -36,14 +36,36 @@ function sanitizeScores(raw) {
   };
 }
 
+function sanitizeChapters(arr) {
+  if (!Array.isArray(arr)) return [];
+  const valid = new Set(["ch1", "ch2", "ch3", "ch4", "ch5", "ch6"]);
+  return [...new Set(arr.map((x) => String(x || "").toLowerCase()).filter((x) => valid.has(x)))];
+}
+
 export async function POST(request) {
   const headers = corsHeaders("POST, OPTIONS");
   try {
     const ip = getClientIp(request);
-    const body = await request.json().catch(() => ({}));
+    let body = {};
+    try {
+      const text = await request.text();
+      if (text) body = JSON.parse(text);
+    } catch {
+      body = {};
+    }
+
+    const eventType = String(body?.event || (body?.scoreOnly ? "score" : "visit")).slice(0, 20);
+    const isVisit = eventType === "visit";
+    const isLeave = eventType === "leave";
     const page = String(body?.page || "/").slice(0, 80);
-    const scoreOnly = !!body?.scoreOnly;
+    const currentView = String(body?.currentView || "").slice(0, 64);
+    const durationDelta = Math.max(0, Math.min(180, Math.round(Number(body?.durationSec) || 0)));
     const incomingScores = sanitizeScores(body?.scores);
+    const incomingChVisited = sanitizeChapters(body?.chaptersVisited);
+    const incomingChCompleted = Number.isFinite(Number(body?.chaptersCompleted))
+      ? Math.max(0, Math.min(6, Math.round(Number(body.chaptersCompleted))))
+      : null;
+
     const country = request.headers.get("x-vercel-ip-country") || "";
     const cityRaw = request.headers.get("x-vercel-ip-city") || "";
     let city = cityRaw;
@@ -70,23 +92,40 @@ export async function POST(request) {
     }
 
     const now = new Date().toISOString();
-    const existing = state.visitors[ip];
-    if (!scoreOnly) {
+    const existing = state.visitors[ip] || {};
+    if (isVisit) {
       state.totalVisits = (Number(state.totalVisits) || 0) + 1;
     }
-    const mergedScores = incomingScores || existing?.scores || null;
+
+    const mergedChVisited = [...new Set([...sanitizeChapters(existing.chaptersVisited), ...incomingChVisited])];
+    const mergedChCompleted =
+      incomingChCompleted !== null
+        ? Math.max(Number(existing.chaptersCompleted) || 0, incomingChCompleted)
+        : (Number(existing.chaptersCompleted) || 0);
+
+    const tabOpen = isLeave ? false : (body?.tabOpen === false ? false : true);
+
     state.visitors[ip] = {
+      ...existing,
       ip,
-      visits: scoreOnly
-        ? (existing ? Number(existing.visits) || 1 : 1)
-        : (existing ? (Number(existing.visits) || 0) + 1 : 1),
-      firstSeen: existing?.firstSeen || now,
+      visits: isVisit
+        ? (Number(existing.visits) || 0) + 1
+        : Math.max(1, Number(existing.visits) || 1),
+      firstSeen: existing.firstSeen || now,
       lastSeen: now,
-      country: country || existing?.country || "",
-      city: city || existing?.city || "",
-      ua: ua || existing?.ua || "Unknown",
-      lastPage: page,
-      scores: mergedScores,
+      lastHeartbeat: isLeave ? (existing.lastHeartbeat || now) : now,
+      lastLeftAt: isLeave ? now : (existing.lastLeftAt || null),
+      tabOpen,
+      totalSeconds: (Number(existing.totalSeconds) || 0) + durationDelta,
+      country: country || existing.country || "",
+      city: city || existing.city || "",
+      ua: ua || existing.ua || "Unknown",
+      lastPage: page || existing.lastPage || "/",
+      currentView: currentView || existing.currentView || "",
+      chaptersVisited: mergedChVisited,
+      chaptersCompleted: mergedChCompleted,
+      scores: incomingScores || existing.scores || null,
+      chat: existing.chat || null,
     };
 
     await writeAnalyticsState(state);

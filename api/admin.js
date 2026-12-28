@@ -7,6 +7,8 @@ import {
   writeAnalyticsState,
 } from "./_store.js";
 
+const ACTIVE_WINDOW_MS = 90_000; // 90 seconds heartbeat window
+
 function normalizeIp(raw) {
   return String(raw || "").trim().slice(0, 64);
 }
@@ -24,13 +26,73 @@ export async function GET(request) {
   const yourIp = getClientIp(request);
   const state = await readAnalyticsState();
   const blockedMap = state.blockedIps || {};
+  const nowMs = Date.now();
+
+  let activeNowCount = 0;
+  let totalTimeSec = 0;
+  let uniqueChatIps = 0;
+  let totalChatMessages = 0;
+  let totalConversations = 0;
+  let totalChaptersCompleted = 0;
+  const chatChapterSet = new Set();
+  const studyChapterCounts = {};
+
   const visitors = Object.values(state.visitors || {})
-    .map((v) => ({
-      ...v,
-      isBlocked: !!blockedMap[v.ip],
-      blockReason: blockedMap[v.ip]?.reason || "",
-    }))
-    .sort((a, b) => new Date(b.lastSeen || 0).getTime() - new Date(a.lastSeen || 0).getTime());
+    .map((v) => {
+      const hbMs = new Date(v.lastHeartbeat || v.lastSeen || 0).getTime();
+      const ageMs = nowMs - hbMs;
+      const isOnline = v.tabOpen !== false && ageMs >= 0 && ageMs <= ACTIVE_WINDOW_MS;
+      const tabState = isOnline
+        ? "active"
+        : v.tabOpen === false
+        ? "closed"
+        : "offline";
+
+      if (isOnline) activeNowCount++;
+      totalTimeSec += Number(v.totalSeconds) || 0;
+      totalChaptersCompleted += Number(v.chaptersCompleted) || 0;
+
+      const chVisited = Array.isArray(v.chaptersVisited) ? v.chaptersVisited : [];
+      chVisited.forEach((c) => {
+        studyChapterCounts[c] = (studyChapterCounts[c] || 0) + 1;
+      });
+
+      const chat = v.chat && typeof v.chat === "object" ? v.chat : null;
+      const chatMsgs = Number(chat?.messages) || 0;
+      const chatChapters = Array.isArray(chat?.chapters) ? chat.chapters : [];
+      const chatConvs = Math.max(Number(chat?.conversations) || 0, chatChapters.length);
+      if (chatMsgs > 0 || chatConvs > 0) {
+        uniqueChatIps++;
+        totalChatMessages += chatMsgs;
+        totalConversations += chatConvs;
+        chatChapters.forEach((c) => chatChapterSet.add(c));
+      }
+
+      return {
+        ...v,
+        isOnline,
+        tabState,
+        totalSeconds: Number(v.totalSeconds) || 0,
+        chaptersVisited: chVisited,
+        chaptersCompleted: Number(v.chaptersCompleted) || 0,
+        chat: chat
+          ? {
+              messages: chatMsgs,
+              conversations: chatConvs,
+              chapters: chatChapters,
+              lastChatAt: chat.lastChatAt || null,
+              lastQuestion: chat.lastQuestion || "",
+            }
+          : null,
+        isBlocked: !!blockedMap[v.ip],
+        blockReason: blockedMap[v.ip]?.reason || "",
+      };
+    })
+    .sort((a, b) => {
+      // Active online visitors first, then most recently seen
+      if (a.isOnline !== b.isOnline) return a.isOnline ? -1 : 1;
+      return new Date(b.lastSeen || 0).getTime() - new Date(a.lastSeen || 0).getTime();
+    });
 
   const blockedIps = Object.values(blockedMap).sort(
     (a, b) => new Date(b.blockedAt || 0).getTime() - new Date(a.blockedAt || 0).getTime()
@@ -40,7 +102,20 @@ export async function GET(request) {
     {
       totalVisits: Number(state.totalVisits) || 0,
       uniqueVisitors: visitors.length,
+      activeNowCount,
       blockedCount: blockedIps.length,
+      totalTimeSec,
+      chatStats: {
+        uniqueChatIps,
+        totalChatMessages,
+        totalConversations,
+        uniqueChatChapters: chatChapterSet.size,
+        chatChaptersList: [...chatChapterSet],
+      },
+      studyStats: {
+        totalChaptersCompleted,
+        studyChapterCounts,
+      },
       yourIp,
       updatedAt: state.updatedAt,
       visitors,

@@ -6,6 +6,7 @@ import {
   getNetworkKey,
   readAnalyticsState,
   readNetworkChatState,
+  writeAnalyticsState,
   writeNetworkChatState,
 } from "./_store.js";
 
@@ -190,6 +191,23 @@ export async function POST(request) {
       }
       if (changed) {
         await writeNetworkChatState(netKey, netState);
+        // Mirror synced chat totals into analytics for this IP
+        try {
+          const st = await readAnalyticsState();
+          const vis = st.visitors[ip] || { ip, visits: 1, firstSeen: new Date().toISOString(), lastSeen: new Date().toISOString() };
+          const allSections = Object.entries(netState.sections || {}).filter(([, v]) => v && ((Number(v.used) || 0) > 0 || (Array.isArray(v.messages) && v.messages.length > 0)));
+          const totalUsed = allSections.reduce((acc, [, v]) => acc + (Number(v.used) || 0), 0);
+          const chKeys = allSections.map(([k]) => k);
+          vis.chat = {
+            messages: Math.max(Number(vis.chat?.messages) || 0, totalUsed),
+            conversations: Math.max(Number(vis.chat?.conversations) || 0, chKeys.length),
+            chapters: [...new Set([...(vis.chat?.chapters || []), ...chKeys])],
+            lastChatAt: vis.chat?.lastChatAt || new Date().toISOString(),
+            lastQuestion: vis.chat?.lastQuestion || "",
+          };
+          st.visitors[ip] = vis;
+          await writeAnalyticsState(st);
+        } catch {}
       }
       const sections = {};
       for (const [k, v] of Object.entries(netState.sections || {})) {
@@ -323,6 +341,27 @@ TUTORING RULES:
           entry.messages = entry.messages.slice(-MAX_MSGS_PER_SECTION);
         }
         await writeNetworkChatState(netKey, netState);
+
+        // Record ChatGPT usage into Visitor Analytics for /admin Dashboard
+        try {
+          const st = await readAnalyticsState();
+          const nowIso = new Date().toISOString();
+          const vis = st.visitors[ip] || { ip, visits: 1, firstSeen: nowIso, lastSeen: nowIso, tabOpen: true };
+          const prevChat = vis.chat && typeof vis.chat === "object" ? vis.chat : { messages: 0, conversations: 0, chapters: [] };
+          const mergedCh = [...new Set([...(Array.isArray(prevChat.chapters) ? prevChat.chapters : []), sectionKey])];
+          vis.chat = {
+            messages: (Number(prevChat.messages) || 0) + 1,
+            conversations: mergedCh.length,
+            chapters: mergedCh,
+            lastChatAt: nowIso,
+            lastQuestion: question.slice(0, 100),
+          };
+          vis.lastSeen = nowIso;
+          vis.lastHeartbeat = nowIso;
+          vis.tabOpen = true;
+          st.visitors[ip] = vis;
+          await writeAnalyticsState(st);
+        } catch {}
 
         const remaining = Math.max(0, CHAPTER_LIMIT - entry.used);
         return Response.json(

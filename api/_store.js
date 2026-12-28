@@ -116,7 +116,7 @@ export function parseUserAgent(uaRaw) {
 }
 
 export function verifyAdminKey(request) {
-  const expected = process.env.ADMIN_DASHBOARD_KEY || "FIN101-ADMIN-2026";
+  const expected = process.env.ADMIN_DASHBOARD_KEY || "M1cr0#Ctrl!9472";
   const provided = request.headers.get("x-admin-key") || "";
   if (!provided || !expected) return false;
   const a = Buffer.from(provided);

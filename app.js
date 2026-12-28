@@ -3453,18 +3453,78 @@
     };
   }
 
-  function syncScoreToTracker() {
-    clearTimeout(_scoreSyncTimer);
-    _scoreSyncTimer = setTimeout(() => {
+  function getTrackingMeta() {
+    const chKeys = ["ch1", "ch2", "ch3", "ch4", "ch5", "ch6"];
+    const completed = chKeys.filter((k) => state.completed && state.completed[k]).length;
+    const visitedSet = new Set(chKeys.filter((k) => state.completed && state.completed[k]));
+    if (state.openedMindMaps) {
+      chKeys.forEach((k) => { if (state.openedMindMaps[k]) visitedSet.add(k); });
+    }
+    if (state.view === "chapters" && Number.isInteger(state.chapterIdx)) {
+      visitedSet.add(`ch${state.chapterIdx + 1}`);
+    }
+    if (state.view === "mindmaps" && Number.isInteger(state.mindmapIdx)) {
+      visitedSet.add(`ch${state.mindmapIdx + 1}`);
+    }
+    const v = state.view || "overview";
+    let currentView = "Home";
+    if (v === "chapters") currentView = `Chapter 0${(state.chapterIdx || 0) + 1}`;
+    else if (v === "mindmaps") currentView = `Mind Map Ch 0${(state.mindmapIdx || 0) + 1}`;
+    else if (v === "cheatsheet") currentView = "Formulas";
+    else if (v === "quiz") currentView = `Quiz (${(state.quizTab || "mcq").toUpperCase()})`;
+    else if (v === "mock") currentView = "Mock Exam";
+    return {
+      page: location.pathname + (location.hash || ""),
+      currentView,
+      chaptersVisited: [...visitedSet],
+      chaptersCompleted: completed,
+    };
+  }
+
+  let _activeSecondsBuf = 0;
+  let _lastTickMs = Date.now();
+  setInterval(() => {
+    const now = Date.now();
+    if (document.visibilityState === "visible") {
+      const delta = Math.round((now - _lastTickMs) / 1000);
+      if (delta > 0 && delta <= 10) _activeSecondsBuf += delta;
+    }
+    _lastTickMs = now;
+  }, 5000);
+
+  function flushDurationSeconds() {
+    const sec = _activeSecondsBuf;
+    _activeSecondsBuf = 0;
+    return sec;
+  }
+
+  function sendPresenceBeacon(eventType, tabOpen) {
+    try {
+      const meta = getTrackingMeta();
+      const payload = JSON.stringify({
+        event: eventType,
+        tabOpen,
+        durationSec: flushDurationSeconds(),
+        ...meta,
+        scores: computeLiveScoresPayload(),
+      });
+      if (eventType === "leave" && navigator.sendBeacon) {
+        navigator.sendBeacon("/api/track", new Blob([payload], { type: "application/json" }));
+        return;
+      }
       fetch("/api/track", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          scoreOnly: true,
-          page: location.pathname + (location.hash || ""),
-          scores: computeLiveScoresPayload(),
-        }),
+        body: payload,
+        keepalive: true,
       }).catch(() => {});
+    } catch {}
+  }
+
+  function syncScoreToTracker() {
+    clearTimeout(_scoreSyncTimer);
+    _scoreSyncTimer = setTimeout(() => {
+      sendPresenceBeacon("score", true);
     }, 650);
   }
 
@@ -3472,11 +3532,15 @@
     try {
       const payload = computeLiveScoresPayload();
       const hasProgress = payload.mcqAns > 0 || payload.tfAns > 0 || payload.aiGraded > 0 || payload.mockGraded;
+      const meta = getTrackingMeta();
       const res = await fetch("/api/track", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          page: location.pathname + (location.hash || ""),
+          event: "visit",
+          tabOpen: true,
+          durationSec: 0,
+          ...meta,
           scores: hasProgress ? payload : undefined,
         }),
       });
@@ -3493,7 +3557,24 @@
               ${data.ip ? `<div style="display:inline-block;padding:4px 12px;border-radius:999px;background:rgba(248,113,113,0.14);color:#FCA5A5;font-family:monospace;font-size:12px;">IP: ${escapeHtml(data.ip)}</div>` : ""}
             </div>
           </div>`;
+        return;
       }
+
+      // Live heartbeat every 30s while tab is visible + instant leave beacon when tab closes
+      setInterval(() => {
+        if (document.visibilityState === "visible") {
+          sendPresenceBeacon("heartbeat", true);
+        }
+      }, 30000);
+      document.addEventListener("visibilitychange", () => {
+        if (document.visibilityState === "hidden") {
+          sendPresenceBeacon("leave", false);
+        } else {
+          _lastTickMs = Date.now();
+          sendPresenceBeacon("heartbeat", true);
+        }
+      });
+      window.addEventListener("pagehide", () => sendPresenceBeacon("leave", false));
     } catch {
       // Ignore network errors so offline study still works
     }
