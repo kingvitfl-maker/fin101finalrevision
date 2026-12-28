@@ -2853,6 +2853,9 @@
     drawer.className = "ai-tutor-drawer";
     drawer.setAttribute("aria-label", "ChatGPT");
     drawer.innerHTML = `
+      <button class="ai-edge-expand-btn" id="aiEdgeExpandBtn" type="button" title="Expand to full screen" aria-label="Expand ChatGPT to full screen">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"/></svg>
+      </button>
       <div class="ai-drawer-head">
         <div class="ai-drawer-head-top">
           <div class="ai-drawer-title">
@@ -2860,12 +2863,15 @@
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="3"/><line x1="9" y1="3" x2="9" y2="21"/></svg>
             </button>
             <div class="ai-title-stack">
-              <div class="ai-title-row"><span>ChatGPT</span></div>
+              <div class="ai-title-row"><span class="ai-head-logo">${CHATGPT_SVG}</span><span>ChatGPT</span></div>
               <div class="ai-ctx-sub" id="aiCtxPill">FIN101 Study Hub</div>
             </div>
           </div>
           <div class="ai-drawer-head-btns">
             <span class="ai-quota-pill" id="aiQuotaPill">10/10</span>
+            <button class="ai-drawer-icon-btn" id="aiExpandDrawerBtn" type="button" title="Full screen" aria-label="Toggle full screen">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/><line x1="21" y1="3" x2="14" y2="10"/><line x1="3" y1="21" x2="10" y2="14"/></svg>
+            </button>
             <button class="ai-drawer-icon-btn" id="aiClearChatBtn" type="button" title="New chat" aria-label="New chat">
               <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg>
             </button>
@@ -2939,11 +2945,35 @@
       }
     }
 
+    let aiDrawerExpanded = false;
+    function setDrawerExpanded(expanded) {
+      aiDrawerExpanded = !!expanded && window.innerWidth > 640;
+      drawer.classList.toggle("expanded", aiDrawerExpanded);
+      const expBtn = document.getElementById("aiExpandDrawerBtn");
+      const edgeBtn = document.getElementById("aiEdgeExpandBtn");
+      if (expBtn) {
+        expBtn.classList.toggle("active", aiDrawerExpanded);
+        expBtn.title = aiDrawerExpanded ? "Exit full screen" : "Full screen";
+        expBtn.innerHTML = aiDrawerExpanded
+          ? `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><polyline points="4 14 10 14 10 20"/><polyline points="20 10 14 10 14 4"/><line x1="14" y1="10" x2="21" y2="3"/><line x1="3" y1="21" x2="10" y2="14"/></svg>`
+          : `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/><line x1="21" y1="3" x2="14" y2="10"/><line x1="3" y1="21" x2="10" y2="14"/></svg>`;
+      }
+      if (edgeBtn) {
+        edgeBtn.title = aiDrawerExpanded ? "Shrink to side panel" : "Expand to full screen";
+      }
+    }
+
+    document.getElementById("aiExpandDrawerBtn").addEventListener("click", () => setDrawerExpanded(!aiDrawerExpanded));
+    document.getElementById("aiEdgeExpandBtn").addEventListener("click", () => setDrawerExpanded(!aiDrawerExpanded));
+
     fab.addEventListener("click", () => setDrawerOpen(!aiChatOpen));
     bd.addEventListener("click", () => setDrawerOpen(false));
     document.getElementById("aiCloseDrawerBtn").addEventListener("click", () => setDrawerOpen(false));
     document.addEventListener("keydown", (e) => {
-      if (e.key === "Escape" && aiChatOpen) setDrawerOpen(false);
+      if (e.key === "Escape" && aiChatOpen) {
+        if (aiDrawerExpanded) setDrawerExpanded(false);
+        else setDrawerOpen(false);
+      }
     });
 
     document.getElementById("aiHistoryBtn").addEventListener("click", () => {
@@ -3165,6 +3195,7 @@
     if (!entry.messages.length) {
       msgsEl.innerHTML = `
         <div class="ai-welcome">
+          <div class="ai-welcome-logo">${CHATGPT_SVG}</div>
           <div class="ai-welcome-title">What’s on your mind today?</div>
           <div class="ai-welcome-sub">${escapeHtml(activeTitle)}</div>
           <div class="ai-welcome-cards">
