@@ -2935,9 +2935,7 @@
     drawer.className = "ai-tutor-drawer";
     drawer.setAttribute("aria-label", "ChatGPT");
     drawer.innerHTML = `
-      <button class="ai-edge-expand-btn" id="aiEdgeExpandBtn" type="button" title="Expand to full screen" aria-label="Expand ChatGPT to full screen">
-        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"/></svg>
-      </button>
+      <div class="ai-resize-handle" id="aiResizeHandle" title="Drag to resize · Drag all the way left for full screen · Drag right to close · Double-click to reset" aria-label="Resize ChatGPT panel"></div>
       <div class="ai-drawer-head">
         <div class="ai-drawer-head-top">
           <div class="ai-drawer-title">
@@ -3098,12 +3096,26 @@
     window._fin101SaveChatUiPrefs = saveChatUiPrefs;
 
     let aiDrawerExpanded = false;
+    let aiDrawerWidth = Number(loadChatUiPrefs().width) || 420;
+    function applyDrawerWidth(px, persist = false) {
+      const clamped = Math.max(320, Math.min(window.innerWidth, Math.round(px)));
+      aiDrawerWidth = clamped;
+      document.documentElement.style.setProperty("--ai-drawer-w", clamped + "px");
+      if (persist) saveChatUiPrefs({ width: clamped });
+    }
+    if (window.innerWidth > 960 && aiDrawerWidth >= 320 && aiDrawerWidth < window.innerWidth - 60) {
+      applyDrawerWidth(aiDrawerWidth, false);
+    }
+
     function setDrawerExpanded(expanded) {
       aiDrawerExpanded = !!expanded && window.innerWidth > 640;
       saveChatUiPrefs({ expanded: aiDrawerExpanded });
       drawer.classList.toggle("expanded", aiDrawerExpanded);
+      if (!aiDrawerExpanded && window.innerWidth > 960) {
+        const w = Math.max(340, Math.min(window.innerWidth - 260, aiDrawerWidth || 420));
+        applyDrawerWidth(w, false);
+      }
       const expBtn = document.getElementById("aiExpandDrawerBtn");
-      const edgeBtn = document.getElementById("aiEdgeExpandBtn");
       if (expBtn) {
         expBtn.classList.toggle("active", aiDrawerExpanded);
         expBtn.title = aiDrawerExpanded ? "Exit full screen" : "Full screen";
@@ -3111,13 +3123,66 @@
           ? `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><polyline points="4 14 10 14 10 20"/><polyline points="20 10 14 10 14 4"/><line x1="14" y1="10" x2="21" y2="3"/><line x1="3" y1="21" x2="10" y2="14"/></svg>`
           : `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/><line x1="21" y1="3" x2="14" y2="10"/><line x1="3" y1="21" x2="10" y2="14"/></svg>`;
       }
-      if (edgeBtn) {
-        edgeBtn.title = aiDrawerExpanded ? "Shrink to side panel" : "Expand to full screen";
-      }
     }
 
     document.getElementById("aiExpandDrawerBtn").addEventListener("click", () => setDrawerExpanded(!aiDrawerExpanded));
-    document.getElementById("aiEdgeExpandBtn").addEventListener("click", () => setDrawerExpanded(!aiDrawerExpanded));
+
+    // Flexible drag-to-resize left edge (widen, full-screen, shrink, or drag right to close!)
+    const resizeHandle = document.getElementById("aiResizeHandle");
+    if (resizeHandle) {
+      let resizing = false;
+      let lastDragW = aiDrawerWidth;
+      resizeHandle.addEventListener("pointerdown", (e) => {
+        if (window.innerWidth <= 960) return;
+        e.preventDefault();
+        resizing = true;
+        lastDragW = aiDrawerExpanded ? window.innerWidth : aiDrawerWidth;
+        document.body.classList.add("ai-resizing");
+        resizeHandle.setPointerCapture(e.pointerId);
+      });
+      resizeHandle.addEventListener("pointermove", (e) => {
+        if (!resizing) return;
+        const rawW = window.innerWidth - e.clientX;
+        lastDragW = rawW;
+        if (rawW >= window.innerWidth - 95) {
+          if (!aiDrawerExpanded) setDrawerExpanded(true);
+        } else {
+          if (aiDrawerExpanded) {
+            aiDrawerExpanded = false;
+            drawer.classList.remove("expanded");
+            saveChatUiPrefs({ expanded: false });
+          }
+          const clamped = Math.max(240, Math.min(window.innerWidth - 100, Math.round(rawW)));
+          document.documentElement.style.setProperty("--ai-drawer-w", clamped + "px");
+        }
+      });
+      const finishResize = (e) => {
+        if (!resizing) return;
+        resizing = false;
+        document.body.classList.remove("ai-resizing");
+        try { resizeHandle.releasePointerCapture(e.pointerId); } catch {}
+        if (lastDragW < 220) {
+          applyDrawerWidth(420, true);
+          if (aiDrawerExpanded) setDrawerExpanded(false);
+          setDrawerOpen(false);
+        } else if (lastDragW >= window.innerWidth - 95) {
+          setDrawerExpanded(true);
+        } else {
+          const finalW = Math.max(320, Math.min(window.innerWidth - 180, Math.round(lastDragW)));
+          setDrawerExpanded(false);
+          applyDrawerWidth(finalW, true);
+        }
+        if (state.view === "mindmaps") {
+          setTimeout(() => document.getElementById("mmFitBtn")?.click(), 120);
+        }
+      };
+      resizeHandle.addEventListener("pointerup", finishResize);
+      resizeHandle.addEventListener("pointercancel", finishResize);
+      resizeHandle.addEventListener("dblclick", () => {
+        setDrawerExpanded(false);
+        applyDrawerWidth(420, true);
+      });
+    }
 
     fab.addEventListener("click", () => setDrawerOpen(!aiChatOpen));
     bd.addEventListener("click", () => setDrawerOpen(false));

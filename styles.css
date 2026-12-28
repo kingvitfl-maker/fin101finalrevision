@@ -2175,7 +2175,7 @@ body.sidebar-collapsed .quiz-bottom-bar {
   top: 0;
   right: 0;
   bottom: 0;
-  width: 420px;
+  width: var(--ai-drawer-w, 420px);
   max-width: 100vw;
   z-index: 85;
   display: flex;
@@ -2200,7 +2200,7 @@ body.sidebar-collapsed .quiz-bottom-bar {
     pointer-events: none !important;
   }
   body.ai-drawer-open .main-wrap {
-    margin-right: 420px;
+    margin-right: var(--ai-drawer-w, 420px);
   }
   body.ai-drawer-open .ai-tutor-drawer {
     box-shadow: none;
@@ -2212,10 +2212,21 @@ body.sidebar-collapsed .quiz-bottom-bar {
     transform: translateY(14px) scale(0.92);
   }
   body.ai-drawer-open #quizBottomBar {
-    left: calc((100% - 420px) / 2);
+    left: calc((100% - var(--ai-drawer-w, 420px)) / 2);
   }
   #quizBottomBar {
     transition: left 0.30s cubic-bezier(0.22, 1, 0.36, 1), transform 0.34s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.26s ease;
+  }
+  body.ai-resizing,
+  body.ai-resizing * {
+    user-select: none !important;
+    -webkit-user-select: none !important;
+    cursor: ew-resize !important;
+  }
+  body.ai-resizing .ai-tutor-drawer,
+  body.ai-resizing .main-wrap,
+  body.ai-resizing #quizBottomBar {
+    transition: none !important;
   }
 }
 .ai-tutor-drawer.expanded {
@@ -2242,41 +2253,57 @@ body.sidebar-collapsed .quiz-bottom-bar {
 .ai-tutor-drawer.expanded .ai-msg.user {
   max-width: 72%;
 }
-.ai-edge-expand-btn {
+.ai-resize-handle {
   position: absolute;
-  left: -16px;
-  top: 50%;
-  transform: translateY(-50%);
-  width: 24px;
-  height: 54px;
-  border-radius: 999px;
-  border: 1px solid rgba(255, 255, 255, 0.20);
-  background: rgba(20, 22, 28, 0.92);
-  color: #E5E7EB;
-  cursor: pointer;
-  display: inline-flex;
+  left: -6px;
+  top: 0;
+  bottom: 0;
+  width: 12px;
+  cursor: ew-resize;
+  z-index: 6;
+  display: flex;
   align-items: center;
   justify-content: center;
-  box-shadow: -4px 0 18px rgba(0, 0, 0, 0.55);
-  backdrop-filter: blur(16px);
-  -webkit-backdrop-filter: blur(16px);
-  transition: left 0.28s cubic-bezier(0.22, 1, 0.36, 1), background 0.16s ease, color 0.16s ease, border-color 0.16s ease, transform 0.16s ease;
-  z-index: 4;
+  touch-action: none;
 }
-.ai-edge-expand-btn:hover {
-  background: #1F2430;
-  color: #FFFFFF;
-  border-color: rgba(255, 255, 255, 0.38);
-  transform: translateY(-50%) scale(1.06);
+.ai-resize-handle::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 5px;
+  width: 2px;
+  background: transparent;
+  transition: background 0.16s ease;
 }
-.ai-tutor-drawer.expanded .ai-edge-expand-btn {
-  left: 14px;
+.ai-resize-handle::after {
+  content: "";
+  width: 4px;
+  height: 46px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.22);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.5);
+  transition: background 0.16s ease, height 0.18s ease, width 0.16s ease;
 }
-.ai-tutor-drawer.expanded .ai-edge-expand-btn svg {
-  transform: rotate(180deg);
+.ai-resize-handle:hover::before,
+body.ai-resizing .ai-resize-handle::before {
+  background: rgba(96, 165, 250, 0.55);
 }
-.ai-edge-expand-btn svg {
-  transition: transform 0.24s ease;
+.ai-resize-handle:hover::after,
+body.ai-resizing .ai-resize-handle::after {
+  background: #60A5FA;
+  height: 64px;
+  width: 5px;
+}
+.ai-tutor-drawer.expanded .ai-resize-handle {
+  left: 0;
+  width: 14px;
+}
+@media (max-width: 960px) {
+  .ai-resize-handle {
+    display: none !important;
+  }
 }
 .ai-drawer-head {
   flex-shrink: 0;
