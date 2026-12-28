@@ -2866,13 +2866,82 @@
     });
   }
 
-  function formatChatMessageHtml(text) {
-    return escapeHtml(text || "")
-      .replace(/^---+$/gm, "")
-      .replace(/^#{1,4}\s+(.+)$/gm, "<strong>$1</strong>")
+  function formatInlineMd(raw) {
+    return escapeHtml(raw || "")
       .replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>")
-      .replace(/\n{3,}/g, "\n\n")
-      .trim();
+      .replace(/`([^`]+)`/g, "<code>$1</code>");
+  }
+
+  function formatChatMessageHtml(text) {
+    const lines = String(text || "").replace(/\r\n/g, "\n").split("\n");
+    const out = [];
+    let i = 0;
+
+    while (i < lines.length) {
+      const line = lines[i].trim();
+      if (!line || /^[-_*]{3,}$/.test(line)) {
+        i++;
+        continue;
+      }
+
+      // Parse Markdown pipe table cleanly if an LLM ever outputs one
+      if (line.startsWith("|") && line.includes("|")) {
+        const tblLines = [];
+        while (i < lines.length && lines[i].trim().includes("|")) {
+          tblLines.push(lines[i].trim());
+          i++;
+        }
+        const rows = tblLines
+          .filter((l) => !/^\|?[\s:|-]+\|?$/.test(l))
+          .map((l) => l.replace(/^\|/, "").replace(/\|$/, "").split("|").map((c) => c.trim()));
+        if (rows.length) {
+          const head = rows[0];
+          const body = rows.slice(1);
+          out.push(
+            `<div class="ai-tbl-wrap"><table class="ai-tbl"><thead><tr>${head.map((c) => `<th>${formatInlineMd(c)}</th>`).join("")}</tr></thead>` +
+            (body.length ? `<tbody>${body.map((r) => `<tr>${r.map((c) => `<td>${formatInlineMd(c)}</td>`).join("")}</tr>`).join("")}</tbody>` : "") +
+            `</table></div>`
+          );
+        }
+        continue;
+      }
+
+      // Headings (### Title)
+      const hMatch = line.match(/^#{1,4}\s+(.+)$/);
+      if (hMatch) {
+        out.push(`<div class="ai-chat-h">${formatInlineMd(hMatch[1])}</div>`);
+        i++;
+        continue;
+      }
+
+      // Bullet list (- item or * item or • item)
+      if (/^[-*•]\s+/.test(line)) {
+        const items = [];
+        while (i < lines.length && /^[-*•]\s+/.test(lines[i].trim())) {
+          items.push(lines[i].trim().replace(/^[-*•]\s+/, ""));
+          i++;
+        }
+        out.push(`<ul class="ai-chat-ul">${items.map((it) => `<li>${formatInlineMd(it)}</li>`).join("")}</ul>`);
+        continue;
+      }
+
+      // Numbered list (1. item)
+      if (/^\d+[.)]\s+/.test(line)) {
+        const items = [];
+        while (i < lines.length && /^\d+[.)]\s+/.test(lines[i].trim())) {
+          items.push(lines[i].trim().replace(/^\d+[.)]\s+/, ""));
+          i++;
+        }
+        out.push(`<ol class="ai-chat-ol">${items.map((it) => `<li>${formatInlineMd(it)}</li>`).join("")}</ol>`);
+        continue;
+      }
+
+      // Normal paragraph
+      out.push(`<p class="ai-chat-p">${formatInlineMd(line)}</p>`);
+      i++;
+    }
+
+    return out.join("") || escapeHtml(text || "");
   }
 
   function syncAiTutorUI() {

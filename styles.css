@@ -2155,7 +2155,62 @@ body.sidebar-collapsed .quiz-bottom-bar {
   border: 1px solid rgba(255, 255, 255, 0.09);
   color: #E5EAF3;
   border-bottom-left-radius: 4px;
+  white-space: normal;
 }
+.ai-chat-h {
+  font-size: 13.2px;
+  font-weight: 700;
+  color: #93C5FD;
+  margin: 10px 0 5px;
+}
+.ai-chat-h:first-child { margin-top: 0; }
+.ai-chat-p {
+  margin: 0 0 7px;
+  line-height: 1.62;
+}
+.ai-chat-p:last-child { margin-bottom: 0; }
+.ai-chat-ul, .ai-chat-ol {
+  margin: 4px 0 8px;
+  padding-inline-start: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+.ai-chat-ul li, .ai-chat-ol li {
+  line-height: 1.58;
+}
+.ai-msg.assistant strong { color: #FFFFFF; font-weight: 700; }
+.ai-msg.assistant code {
+  padding: 1px 5px;
+  border-radius: 5px;
+  background: rgba(96, 165, 250, 0.14);
+  color: #BAE0FF;
+  font-size: 11.8px;
+}
+.ai-tbl-wrap {
+  margin: 8px 0;
+  overflow-x: auto;
+  border-radius: 9px;
+  border: 1px solid rgba(255, 255, 255, 0.10);
+  background: rgba(0, 0, 0, 0.25);
+}
+.ai-tbl {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 11.5px;
+}
+.ai-tbl th, .ai-tbl td {
+  padding: 6px 8px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.07);
+  text-align: start;
+  line-height: 1.4;
+}
+.ai-tbl th {
+  background: rgba(96, 165, 250, 0.12);
+  color: #BFDBFE;
+  font-weight: 700;
+}
+.ai-tbl tr:last-child td { border-bottom: none; }
 .ai-msg.rtl {
   direction: rtl;
   text-align: right;
