@@ -3616,7 +3616,16 @@
       msgsEl.innerHTML = entry.messages.map((m, idx) => {
         const isAr = /[\u0600-\u06FF]/.test(m.content || "");
         if (m.role === "user") {
-          return `<div class="ai-msg user ${isAr ? "rtl" : ""}" dir="${isAr ? "rtl" : "ltr"}">${escapeHtml(m.content || "")}</div>`;
+          return `
+            <div class="ai-user-turn">
+              <div class="ai-msg user ${isAr ? "rtl" : ""}" dir="${isAr ? "rtl" : "ltr"}">${escapeHtml(m.content || "")}</div>
+              <div class="ai-msg-actions user-actions">
+                <button class="ai-copy-btn" type="button" data-copy-idx="${idx}" title="Copy message">
+                  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+                  <span>Copy</span>
+                </button>
+              </div>
+            </div>`;
         }
         const bodyHtml = formatChatMessageHtml(m.content);
         return `
@@ -4076,6 +4085,87 @@
   syncArabicToggle();
   syncSidebarState();
   updateProgressUI();
+  // === TEXT SELECTION -> FLOATING "ASK CHATGPT" iOS PILL ===
+  (function initSelectionAskPill() {
+    let pop = null;
+    let selectedQuote = "";
+    let selTimer = null;
+
+    function ensurePop() {
+      if (pop) return pop;
+      pop = document.createElement("button");
+      pop.id = "aiSelAskPop";
+      pop.type = "button";
+      pop.className = "ai-sel-ask-pop hidden";
+      pop.innerHTML = `<span class="ai-sel-ico">${CHATGPT_SVG}</span><span>Ask ChatGPT</span>`;
+      pop.addEventListener("mousedown", (e) => e.preventDefault());
+      pop.addEventListener("click", (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        const quote = selectedQuote;
+        hidePop();
+        try { window.getSelection()?.removeAllRanges(); } catch {}
+        if (!quote) return;
+        ensureAiTutorDom();
+        if (window._fin101OpenAiDrawer) window._fin101OpenAiDrawer(false);
+        const promptText = `Explain this clearly:\n"${quote}"`;
+        setTimeout(() => sendAiChatQuestion(promptText), 80);
+      });
+      document.body.appendChild(pop);
+      return pop;
+    }
+
+    function hidePop() {
+      selectedQuote = "";
+      if (pop) pop.classList.add("hidden");
+    }
+
+    function updatePopFromSelection() {
+      const sel = window.getSelection();
+      if (!sel || sel.isCollapsed || sel.rangeCount === 0) {
+        hidePop();
+        return;
+      }
+      const txt = sel.toString().replace(/\s+/g, " ").trim();
+      if (txt.length < 3) {
+        hidePop();
+        return;
+      }
+      const anchorEl = sel.anchorNode?.nodeType === 1 ? sel.anchorNode : sel.anchorNode?.parentElement;
+      if (!anchorEl || !appRoot.contains(anchorEl)) {
+        hidePop();
+        return;
+      }
+      if (anchorEl.closest("input, textarea, button, #aiTutorDrawer")) {
+        hidePop();
+        return;
+      }
+      const rect = sel.getRangeAt(0).getBoundingClientRect();
+      if (!rect || (rect.width === 0 && rect.height === 0)) {
+        hidePop();
+        return;
+      }
+      selectedQuote = txt.slice(0, 420);
+      const el = ensurePop();
+      el.classList.remove("hidden");
+      const popW = el.offsetWidth || 138;
+      const popH = el.offsetHeight || 36;
+      const left = Math.max(12, Math.min(window.innerWidth - popW - 12, rect.left + rect.width / 2 - popW / 2));
+      const top = rect.top > popH + 16 ? rect.top - popH - 10 : Math.min(window.innerHeight - popH - 12, rect.bottom + 10);
+      el.style.left = `${Math.round(left)}px`;
+      el.style.top = `${Math.round(top)}px`;
+    }
+
+    const scheduleCheck = () => {
+      clearTimeout(selTimer);
+      selTimer = setTimeout(updatePopFromSelection, 90);
+    };
+    document.addEventListener("mouseup", scheduleCheck);
+    document.addEventListener("touchend", scheduleCheck, { passive: true });
+    document.addEventListener("selectionchange", scheduleCheck);
+    window.addEventListener("scroll", hidePop, { passive: true });
+  })();
+
   const validViews = ["overview", "chapters", "mindmaps", "cheatsheet", "quiz", "problems", "mock"];
   const hashView = (location.hash || "").replace(/^#/, "").trim();
   const initialView = validViews.includes(hashView) ? hashView : state.view;
