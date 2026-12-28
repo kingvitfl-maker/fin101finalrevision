@@ -2224,16 +2224,23 @@ body.sidebar-collapsed .quiz-bottom-bar {
   box-shadow: none;
 }
 .ai-tutor-drawer.expanded .ai-ctx-sub {
-  max-width: 520px;
+  max-width: 680px;
 }
 .ai-tutor-drawer.expanded .ai-drawer-msgs {
-  padding: 24px max(24px, calc((100vw - 760px) / 2)) 16px;
+  padding: 24px 40px 18px 54px;
 }
 .ai-tutor-drawer.expanded .ai-drawer-form {
-  padding: 10px max(24px, calc((100vw - 760px) / 2)) 16px;
+  padding: 12px 40px 18px 54px;
 }
 .ai-tutor-drawer.expanded .ai-history-panel {
-  padding: 10px max(24px, calc((100vw - 760px) / 2)) 14px;
+  padding: 12px 40px 14px 54px;
+}
+.ai-tutor-drawer.expanded .ai-msg {
+  font-size: 15px;
+  line-height: 1.74;
+}
+.ai-tutor-drawer.expanded .ai-msg.user {
+  max-width: 72%;
 }
 .ai-edge-expand-btn {
   position: absolute;
@@ -2554,10 +2561,10 @@ body.sidebar-collapsed .quiz-bottom-bar {
   font-size: 26px;
 }
 .ai-tutor-drawer.expanded .ai-welcome-cards {
-  max-width: 680px;
+  max-width: 960px;
   display: grid;
   grid-template-columns: repeat(3, 1fr);
-  gap: 10px;
+  gap: 12px;
 }
 .ai-tutor-drawer.expanded .ai-prompt-card {
   flex-direction: column;
