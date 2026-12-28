@@ -3130,9 +3130,10 @@
 
     document.getElementById("aiExpandDrawerBtn").addEventListener("click", () => setDrawerExpanded(!aiDrawerExpanded));
 
-    // Flexible drag-to-resize left edge (widen, full-screen, shrink, or drag right to close!)
+    // Flexible drag-to-resize left edge (widen, auto full-screen before chapter cramps, shrink, or drag right to close!)
     const resizeHandle = document.getElementById("aiResizeHandle");
     if (resizeHandle) {
+      const MIN_CHAPTER_W = 520;
       let resizing = false;
       let lastDragW = aiDrawerWidth;
       resizeHandle.addEventListener("pointerdown", (e) => {
@@ -3145,9 +3146,10 @@
       });
       resizeHandle.addEventListener("pointermove", (e) => {
         if (!resizing) return;
+        const maxSplitW = Math.max(360, window.innerWidth - MIN_CHAPTER_W);
         const rawW = window.innerWidth - e.clientX;
         lastDragW = rawW;
-        if (rawW >= window.innerWidth - 95) {
+        if (rawW > maxSplitW) {
           if (!aiDrawerExpanded) setDrawerExpanded(true);
         } else {
           if (aiDrawerExpanded) {
@@ -3155,7 +3157,7 @@
             drawer.classList.remove("expanded");
             saveChatUiPrefs({ expanded: false });
           }
-          const clamped = Math.max(240, Math.min(window.innerWidth - 100, Math.round(rawW)));
+          const clamped = Math.max(240, Math.min(maxSplitW, Math.round(rawW)));
           document.documentElement.style.setProperty("--ai-drawer-w", clamped + "px");
         }
       });
@@ -3164,14 +3166,15 @@
         resizing = false;
         document.body.classList.remove("ai-resizing");
         try { resizeHandle.releasePointerCapture(e.pointerId); } catch {}
+        const maxSplitW = Math.max(360, window.innerWidth - MIN_CHAPTER_W);
         if (lastDragW < 220) {
           applyDrawerWidth(420, true);
           if (aiDrawerExpanded) setDrawerExpanded(false);
           setDrawerOpen(false);
-        } else if (lastDragW >= window.innerWidth - 95) {
+        } else if (lastDragW > maxSplitW) {
           setDrawerExpanded(true);
         } else {
-          const finalW = Math.max(320, Math.min(window.innerWidth - 180, Math.round(lastDragW)));
+          const finalW = Math.max(320, Math.min(maxSplitW, Math.round(lastDragW)));
           setDrawerExpanded(false);
           applyDrawerWidth(finalW, true);
         }
