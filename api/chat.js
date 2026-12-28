@@ -6,6 +6,7 @@ import {
   getClientIp,
   getNetworkKey,
   isAdminIp,
+  isVipCreditsIp,
   readAnalyticsState,
   readNetworkChatState,
   writeAnalyticsState,
@@ -164,6 +165,7 @@ export async function GET(request) {
     const ip = getClientIp(request);
     const analytics = await readAnalyticsState().catch(() => null);
     const adminVip = isAdminIp(ip, analytics);
+    const hasUnlimited = isVipCreditsIp(ip, analytics);
     if (!adminVip && analytics?.blockedIps?.[ip]) {
       return Response.json(
         { error: "Access restricted by administrator." },
@@ -194,7 +196,7 @@ export async function GET(request) {
         ]
       : undefined;
     return Response.json(
-      { ok: true, limit: CHAPTER_LIMIT, isAdmin: adminVip, unlimited: adminVip, models: adminModels, deletedKeys: netState.deletedKeys || {}, sections },
+      { ok: true, limit: CHAPTER_LIMIT, isAdmin: adminVip, unlimited: hasUnlimited, models: adminModels, deletedKeys: netState.deletedKeys || {}, sections },
       { status: 200, headers }
     );
   } catch {
@@ -210,6 +212,7 @@ export async function POST(request) {
 
     const analytics = await readAnalyticsState().catch(() => null);
     const adminVip = isAdminIp(ip, analytics);
+    const hasUnlimited = isVipCreditsIp(ip, analytics);
     if (!adminVip && analytics?.blockedIps?.[ip]) {
       return Response.json(
         { error: "Access restricted by administrator." },
@@ -293,7 +296,7 @@ export async function POST(request) {
           messages: Array.isArray(v.messages) ? v.messages.slice(-MAX_MSGS_PER_SECTION) : [],
         };
       }
-      return Response.json({ ok: true, limit: CHAPTER_LIMIT, isAdmin: adminVip, unlimited: adminVip, deletedKeys: netState.deletedKeys || {}, sections }, { status: 200, headers });
+      return Response.json({ ok: true, limit: CHAPTER_LIMIT, isAdmin: adminVip, unlimited: hasUnlimited, deletedKeys: netState.deletedKeys || {}, sections }, { status: 200, headers });
     }
 
     if (body.action === "clear") {
@@ -323,16 +326,16 @@ export async function POST(request) {
           ok: true,
           deletedKey: sectionKey,
           deletedAt: now,
-          remaining: adminVip ? 999 : Math.max(0, CHAPTER_LIMIT - (Number(qEntry?.used) || 0)),
+          remaining: hasUnlimited ? 999 : Math.max(0, CHAPTER_LIMIT - (Number(qEntry?.used) || 0)),
           limit: CHAPTER_LIMIT,
           isAdmin: adminVip,
-          unlimited: adminVip,
+          unlimited: hasUnlimited,
         },
         { status: 200, headers }
       );
     }
 
-    if (!adminVip && checkBurstLimit(netKey)) {
+    if (!hasUnlimited && checkBurstLimit(netKey)) {
       return Response.json(
         { error: "Your network is sending questions too fast — please wait a few seconds before your next question." },
         { status: 429, headers }
@@ -355,7 +358,7 @@ export async function POST(request) {
     const qKey = baseQuotaKey(sectionKey);
     const quotaEntry = normalizeSectionEntry(netState, qKey);
     const entry = sectionKey === qKey ? quotaEntry : normalizeSectionEntry(netState, sectionKey);
-    if (!adminVip && (quotaEntry.used || 0) >= CHAPTER_LIMIT) {
+    if (!hasUnlimited && (quotaEntry.used || 0) >= CHAPTER_LIMIT) {
       return Response.json(
         {
           error: `Your network reached the ${CHAPTER_LIMIT}-question limit for this chapter to keep the free AI fast for everyone. Switch to another chapter or try again later.`,
@@ -406,7 +409,7 @@ TUTORING RULES:
       if (!p.apiKey) continue;
       try {
         const reply = await callProvider({ ...p, messages });
-        if (!adminVip) {
+        if (!hasUnlimited) {
           quotaEntry.used = (Number(quotaEntry.used) || 0) + 1;
         }
         if (netState.deletedKeys && netState.deletedKeys[sectionKey]) {
@@ -443,14 +446,14 @@ TUTORING RULES:
           await writeAnalyticsState(st);
         } catch {}
 
-        const remaining = adminVip ? 999 : Math.max(0, CHAPTER_LIMIT - (Number(quotaEntry.used) || 0));
+        const remaining = hasUnlimited ? 999 : Math.max(0, CHAPTER_LIMIT - (Number(quotaEntry.used) || 0));
         return Response.json(
           {
             reply,
             remaining,
             limit: CHAPTER_LIMIT,
             isAdmin: adminVip,
-            unlimited: adminVip,
+            unlimited: hasUnlimited,
             usedModel: adminVip ? p.label : undefined,
             sectionKey,
             provider: "ChatGPT",

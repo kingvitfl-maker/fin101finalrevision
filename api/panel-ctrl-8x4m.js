@@ -5,6 +5,7 @@ import {
   createAdminSessionToken,
   getClientIp,
   getNetworkKey,
+  isAdminIp,
   readAnalyticsState,
   readNetworkChatState,
   verifyAdminKey,
@@ -32,10 +33,13 @@ export async function GET(request) {
   const yourIp = getClientIp(request);
   const state = await readAnalyticsState();
   const blockedMap = state.blockedIps || {};
+  const vipMap = state.vipIps || {};
+  const namesMap = state.visitorNames || {};
   const nowMs = Date.now();
 
   let activeNowCount = 0;
   let totalTimeSec = 0;
+  let totalPageViews = 0;
   let uniqueChatIps = 0;
   let totalChatMessages = 0;
   let totalConversations = 0;
@@ -57,6 +61,9 @@ export async function GET(request) {
       if (isOnline) activeNowCount++;
       totalTimeSec += Number(v.totalSeconds) || 0;
       totalChaptersCompleted += Number(v.chaptersCompleted) || 0;
+      const pv = Number(v.pageViews) || Number(v.visits) || 1;
+      totalPageViews += pv;
+      const pagesVisited = Array.isArray(v.pagesVisited) ? v.pagesVisited : (v.currentView ? [v.currentView] : []);
 
       const chVisited = Array.isArray(v.chaptersVisited) ? v.chaptersVisited : [];
       chVisited.forEach((c) => {
@@ -74,10 +81,19 @@ export async function GET(request) {
         chatChapters.forEach((c) => chatChapterSet.add(c));
       }
 
+      const isAdmin = isAdminIp(v.ip, state);
+      const isVip = !!vipMap[v.ip] || isAdmin;
+      const name = String(namesMap[v.ip] || vipMap[v.ip]?.name || "").trim();
+
       return {
         ...v,
+        name,
+        isAdmin,
+        isVip,
         isOnline,
         tabState,
+        pageViews: pv,
+        pagesVisited,
         totalSeconds: Number(v.totalSeconds) || 0,
         chaptersVisited: chVisited,
         chaptersCompleted: Number(v.chaptersCompleted) || 0,
@@ -95,20 +111,24 @@ export async function GET(request) {
       };
     })
     .sort((a, b) => {
-      if (a.isOnline !== b.isOnline) return a.isOnline ? -1 : 1;
+      const rank = (x) => (x.isOnline ? 0 : x.tabState === "closed" ? 1 : 2);
+      if (rank(a) !== rank(b)) return rank(a) - rank(b);
       return new Date(b.lastSeen || 0).getTime() - new Date(a.lastSeen || 0).getTime();
     });
 
   const blockedIps = Object.values(blockedMap).sort(
     (a, b) => new Date(b.blockedAt || 0).getTime() - new Date(a.blockedAt || 0).getTime()
   );
+  const vipCount = Object.keys(vipMap).length;
 
   return Response.json(
     {
       totalVisits: Number(state.totalVisits) || 0,
+      totalPageViews,
       uniqueVisitors: visitors.length,
       activeNowCount,
       blockedCount: blockedIps.length,
+      vipCount,
       totalTimeSec,
       chatStats: {
         uniqueChatIps,
@@ -245,6 +265,48 @@ export async function POST(request) {
       },
       { status: 200, headers }
     );
+  }
+
+  if (body.action === "grant_vip") {
+    const ip = normalizeIp(body.ip);
+    if (!ip || ip.length < 3 || /\s/.test(ip)) {
+      return Response.json({ error: "Please enter a valid IP address." }, { status: 400, headers });
+    }
+    const name = String(body.name || "").trim().slice(0, 60);
+    if (!state.vipIps || typeof state.vipIps !== "object") state.vipIps = {};
+    if (!state.visitorNames || typeof state.visitorNames !== "object") state.visitorNames = {};
+    state.vipIps[ip] = {
+      ip,
+      name: name || state.visitorNames[ip] || "",
+      grantedAt: new Date().toISOString(),
+    };
+    if (name) state.visitorNames[ip] = name;
+    await writeAnalyticsState(state);
+    return Response.json({ ok: true, action: "granted_vip", ip, name: state.visitorNames[ip] || "" }, { status: 200, headers });
+  }
+
+  if (body.action === "revoke_vip") {
+    const ip = normalizeIp(body.ip);
+    if (!ip) return Response.json({ error: "Missing IP." }, { status: 400, headers });
+    if (state.vipIps && state.vipIps[ip]) {
+      delete state.vipIps[ip];
+      await writeAnalyticsState(state);
+    }
+    return Response.json({ ok: true, action: "revoked_vip", ip }, { status: 200, headers });
+  }
+
+  if (body.action === "rename_visitor") {
+    const ip = normalizeIp(body.ip);
+    if (!ip) return Response.json({ error: "Missing IP." }, { status: 400, headers });
+    const name = String(body.name || "").trim().slice(0, 60);
+    if (!state.visitorNames || typeof state.visitorNames !== "object") state.visitorNames = {};
+    if (name) state.visitorNames[ip] = name;
+    else delete state.visitorNames[ip];
+    if (state.vipIps && state.vipIps[ip]) {
+      state.vipIps[ip].name = name;
+    }
+    await writeAnalyticsState(state);
+    return Response.json({ ok: true, action: "renamed", ip, name }, { status: 200, headers });
   }
 
   if (body.action === "clear_logs") {

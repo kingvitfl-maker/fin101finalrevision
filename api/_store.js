@@ -15,6 +15,8 @@ export function emptyState() {
     visitors: {},
     blockedIps: {},
     adminIps: [...DEFAULT_ADMIN_IPS],
+    vipIps: {},
+    visitorNames: {},
     updatedAt: new Date().toISOString(),
   };
 }
@@ -25,6 +27,13 @@ export function isAdminIp(ipRaw, state) {
   if (DEFAULT_ADMIN_IPS.includes(ip)) return true;
   const list = Array.isArray(state?.adminIps) ? state.adminIps : [];
   return list.includes(ip);
+}
+
+export function isVipCreditsIp(ipRaw, state) {
+  const ip = String(ipRaw || "").trim();
+  if (!ip || ip === "unknown") return false;
+  if (isAdminIp(ip, state)) return true;
+  return !!(state?.vipIps && state.vipIps[ip]);
 }
 
 export function getClientIp(request) {
@@ -218,6 +227,8 @@ export async function readAnalyticsState() {
           visitors: parsed.visitors && typeof parsed.visitors === "object" ? parsed.visitors : {},
           blockedIps: parsed.blockedIps && typeof parsed.blockedIps === "object" ? parsed.blockedIps : {},
           adminIps: Array.isArray(parsed.adminIps) ? parsed.adminIps : [...DEFAULT_ADMIN_IPS],
+          vipIps: parsed.vipIps && typeof parsed.vipIps === "object" ? parsed.vipIps : {},
+          visitorNames: parsed.visitorNames && typeof parsed.visitorNames === "object" ? parsed.visitorNames : {},
           updatedAt: parsed.updatedAt || new Date().toISOString(),
         };
         return memCache;

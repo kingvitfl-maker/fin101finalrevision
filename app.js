@@ -104,6 +104,9 @@
     });
     render();
     window.scrollTo({ top: 0, behavior: "instant" });
+    if (typeof _initialTrackDone !== "undefined" && _initialTrackDone) {
+      sendPresenceBeacon("pageview", true);
+    }
   }
 
   function closeMobileSidebar() {
@@ -3421,6 +3424,7 @@
   }
   let _lastRenderedChatSig = "";
   let aiIsAdmin = false;
+  let aiHasUnlimited = false;
   let aiAdminModels = [];
   let aiSelectedModel = localStorage.getItem("fin101_admin_model") || "auto";
 
@@ -3430,10 +3434,11 @@
     const activeKey = aiSelectedSectionKey || pageCtx.sectionKey;
     const { store, entry, remaining } = getSectionChatData(activeKey);
     const activeTitle = (aiSelectedSectionKey && entry.title) ? entry.title : pageCtx.pageTitle;
+    const isUnlim = aiIsAdmin || aiHasUnlimited;
 
     const badge = document.getElementById("aiFabBadge");
     if (badge) {
-      if (aiIsAdmin) {
+      if (isUnlim) {
         badge.textContent = "∞";
         badge.className = "ai-tutor-fab-badge vip";
       } else {
@@ -3446,7 +3451,7 @@
     if (ctxPill) ctxPill.textContent = activeTitle;
     const qPill = document.getElementById("aiQuotaPill");
     if (qPill) {
-      if (aiIsAdmin) {
+      if (isUnlim) {
         qPill.textContent = "∞ VIP";
         qPill.className = "ai-quota-pill vip";
       } else {
@@ -3551,7 +3556,7 @@
     const inputEl = document.getElementById("aiChatInput");
     const sendBtn = document.getElementById("aiChatSendBtn");
     const noteEl = document.getElementById("aiNoteTxt");
-    const isBlockedByQuota = !aiIsAdmin && remaining <= 0;
+    const isBlockedByQuota = !isUnlim && remaining <= 0;
     const disabled = isBlockedByQuota || aiChatSending;
     if (inputEl) {
       inputEl.disabled = isBlockedByQuota;
@@ -3564,6 +3569,8 @@
       if (aiIsAdmin) {
         const picked = aiAdminModels.find((m) => m.id === aiSelectedModel);
         noteEl.textContent = `Admin VIP · Unlimited · ${picked ? picked.label : "All Models Unlocked"}`;
+      } else if (aiHasUnlimited) {
+        noteEl.textContent = "ChatGPT · Unlimited VIP Access";
       } else {
         noteEl.textContent = remaining <= 0
           ? "Chapter limit reached (10/10) · switch chapter"
@@ -3687,7 +3694,7 @@
     const pageCtx = getCurrentTutorContext();
     const targetKey = aiSelectedSectionKey || pageCtx.sectionKey;
     const { store, entry, remaining } = getSectionChatData(targetKey);
-    if (!aiIsAdmin && remaining <= 0) {
+    if (!aiIsAdmin && !aiHasUnlimited && remaining <= 0) {
       syncAiTutorUI();
       return;
     }
@@ -3824,8 +3831,12 @@
       if (_deletingChatKeys.size > 0) return;
 
       const prevAdmin = aiIsAdmin;
+      if (data.unlimited) {
+        aiHasUnlimited = true;
+      }
       if (data.isAdmin) {
         aiIsAdmin = true;
+        aiHasUnlimited = true;
         if (Array.isArray(data.models) && data.models.length) {
           aiAdminModels = data.models;
         }
@@ -4030,7 +4041,9 @@
     }, 650);
   }
 
+  let _initialTrackDone = false;
   async function trackVisitAndCheckBlock() {
+    _initialTrackDone = true;
     try {
       const payload = computeLiveScoresPayload();
       const hasProgress = payload.mcqAns > 0 || payload.tfAns > 0 || payload.aiGraded > 0 || payload.mockGraded;

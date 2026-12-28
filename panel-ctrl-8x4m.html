@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>FIN101 Control Center — Live Analytics, ChatGPT &amp; IP Control</title>
+  <title>FIN101 Control Center — Live Analytics, ChatGPT &amp; Access Control</title>
   <meta name="robots" content="noindex, nofollow" />
   <meta name="theme-color" content="#000000" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -13,8 +13,8 @@
   <style>
     :root {
       --bg: #000000;
-      --surface: #0B0C10;
-      --surface-2: #14161D;
+      --surface: rgba(16, 18, 24, 0.84);
+      --surface-2: rgba(24, 27, 36, 0.90);
       --border: rgba(255, 255, 255, 0.10);
       --text: #E2E8F0;
       --text-strong: #FFFFFF;
@@ -37,11 +37,19 @@
       font-family: 'Readex Pro', -apple-system, BlinkMacSystemFont, sans-serif;
       min-height: 100vh;
       line-height: 1.5;
+      -webkit-font-smoothing: antialiased;
+    }
+    .ico {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      vertical-align: middle;
     }
     .wrap {
-      max-width: 1280px;
+      max-width: 1320px;
       margin: 0 auto;
-      padding: 24px 18px 64px;
+      padding: 20px 18px 64px;
     }
     .topbar {
       position: sticky;
@@ -53,9 +61,9 @@
       align-items: center;
       gap: 12px;
       padding: 12px 18px;
-      margin-bottom: 20px;
+      margin-bottom: 18px;
       border-radius: 26px;
-      background: rgba(18, 20, 26, 0.72);
+      background: rgba(18, 20, 26, 0.74);
       backdrop-filter: blur(28px) saturate(195%);
       -webkit-backdrop-filter: blur(28px) saturate(195%);
       border: 1px solid rgba(255, 255, 255, 0.14);
@@ -65,7 +73,7 @@
     .brand-mark {
       width: 40px;
       height: 40px;
-      border-radius: 12px;
+      border-radius: 13px;
       background: linear-gradient(135deg, rgba(96,165,250,0.22), rgba(52,211,153,0.18));
       border: 1px solid rgba(96,165,250,0.42);
       color: #93C5FD;
@@ -73,9 +81,10 @@
       display: flex;
       align-items: center;
       justify-content: center;
+      flex-shrink: 0;
     }
-    .brand h1 { font-size: 18px; color: var(--text-strong); font-weight: 700; display: flex; align-items: center; gap: 9px; flex-wrap: wrap; }
-    .brand p { font-size: 12px; color: var(--muted); }
+    .brand h1 { font-size: 17px; color: var(--text-strong); font-weight: 700; display: flex; align-items: center; gap: 9px; flex-wrap: wrap; }
+    .brand p { font-size: 11.8px; color: var(--muted); }
     .live-badge {
       display: inline-flex;
       align-items: center;
@@ -85,7 +94,7 @@
       background: var(--sage-soft);
       border: 1px solid rgba(52, 211, 153, 0.35);
       color: var(--sage);
-      font-size: 11px;
+      font-size: 10.5px;
       font-weight: 700;
     }
     .live-dot {
@@ -95,6 +104,15 @@
       background: var(--sage);
       animation: pulseLive 1.6s infinite;
     }
+    .status-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 999px;
+      display: inline-block;
+      flex-shrink: 0;
+    }
+    .status-dot.closed { background: #F87171; }
+    .status-dot.offline { background: #64748B; }
     @keyframes pulseLive {
       0%, 100% { opacity: 1; transform: scale(1); }
       50% { opacity: 0.35; transform: scale(0.8); }
@@ -103,29 +121,37 @@
 
     button, input { font-family: inherit; }
     .btn {
-      padding: 8px 15px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      padding: 8px 14px;
       border-radius: 999px;
       border: 1px solid rgba(255, 255, 255, 0.14);
       background: rgba(255, 255, 255, 0.08);
       color: var(--text-strong);
-      font-size: 12.2px;
+      font-size: 12px;
       font-weight: 600;
       cursor: pointer;
+      text-decoration: none;
       box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12);
       transition: transform 0.14s cubic-bezier(0.22, 1, 0.36, 1), background 0.15s ease, border-color 0.15s ease;
     }
     .btn:hover { border-color: rgba(255, 255, 255, 0.28); background: rgba(255, 255, 255, 0.14); transform: translateY(-1px); }
     .btn:active { transform: scale(0.95); }
-    .btn:disabled { opacity: 0.45; cursor: not-allowed; transform: none; }
+    .btn:disabled { opacity: 0.42; cursor: not-allowed; transform: none; }
     .btn-primary { background: #2563EB; border-color: #60A5FA; color: #FFFFFF; box-shadow: 0 6px 20px rgba(37, 99, 235, 0.32), inset 0 1px 0 rgba(255, 255, 255, 0.28); }
     .btn-primary:hover { background: #1D4ED8; border-color: #93C5FD; }
-    .btn-danger { background: var(--coral-soft); border-color: rgba(248, 113, 113, 0.45); color: #FCA5A5; }
+    .btn-danger { background: var(--coral-soft); border-color: rgba(248, 113, 113, 0.42); color: #FCA5A5; }
     .btn-danger:hover { background: rgba(248, 113, 113, 0.24); }
+    .btn-vip { background: rgba(52, 211, 153, 0.15); border-color: rgba(52, 211, 153, 0.45); color: #6EE7B7; }
+    .btn-vip:hover { background: rgba(52, 211, 153, 0.26); }
     .btn-ghost-del { background: rgba(255, 255, 255, 0.06); border-color: rgba(255, 255, 255, 0.14); color: #CBD5E1; }
     .btn-ghost-del:hover { background: var(--coral-soft); border-color: rgba(248, 113, 113, 0.45); color: #FCA5A5; }
     .btn-ok { background: var(--sage-soft); border-color: rgba(52, 211, 153, 0.45); color: var(--sage); }
     .btn-ok:hover { background: rgba(52, 211, 153, 0.22); }
-    .btn-sm { padding: 5px 11px; font-size: 11.2px; border-radius: 999px; }
+    .btn-sm { padding: 5px 10px; font-size: 11.2px; border-radius: 999px; }
+    .btn-icon-only { width: 30px; height: 30px; padding: 0; border-radius: 999px; }
     .btn.active { border-color: var(--accent); background: var(--accent-soft); color: #93C5FD; }
 
     .login-card {
@@ -133,27 +159,16 @@
       margin: 72px auto;
       padding: 28px 24px;
       border-radius: 26px;
-      background: rgba(16, 18, 24, 0.84);
+      background: rgba(16, 18, 24, 0.86);
       backdrop-filter: blur(26px) saturate(185%);
       -webkit-backdrop-filter: blur(26px) saturate(185%);
       border: 1px solid rgba(255, 255, 255, 0.14);
       box-shadow: 0 28px 70px rgba(0, 0, 0, 0.78), inset 0 1px 0 rgba(255, 255, 255, 0.14);
     }
-    .login-card h2 { font-size: 19px; color: var(--text-strong); margin-bottom: 6px; }
-    .login-card p { font-size: 13px; color: var(--muted); margin-bottom: 16px; }
-    .cf-box {
-      margin: 14px 0 6px;
-      min-height: 66px;
-      display: flex;
-      justify-content: center;
-      align-items: center;
-    }
-    .cf-shield-note {
-      font-size: 11px;
-      color: var(--muted);
-      text-align: center;
-      margin-top: 10px;
-    }
+    .login-card h2 { font-size: 18px; color: var(--text-strong); margin-bottom: 6px; display: flex; align-items: center; gap: 9px; }
+    .login-card p { font-size: 12.8px; color: var(--muted); margin-bottom: 16px; }
+    .cf-box { margin: 14px 0 6px; min-height: 66px; display: flex; justify-content: center; align-items: center; }
+    .cf-shield-note { font-size: 11px; color: var(--muted); text-align: center; margin-top: 10px; }
     .input {
       width: 100%;
       padding: 10px 15px;
@@ -161,7 +176,7 @@
       border: 1px solid rgba(255, 255, 255, 0.14);
       background: rgba(255, 255, 255, 0.05);
       color: var(--text-strong);
-      font-size: 13.5px;
+      font-size: 13px;
       outline: none;
       transition: border-color 0.16s ease, background 0.16s ease;
     }
@@ -172,27 +187,27 @@
       display: grid;
       grid-template-columns: repeat(4, 1fr);
       gap: 12px;
-      margin-bottom: 14px;
+      margin-bottom: 13px;
     }
     .kpi {
-      padding: 16px 18px;
+      padding: 15px 17px;
       border-radius: 20px;
-      background: rgba(16, 18, 24, 0.84);
+      background: var(--surface);
       border: 1px solid rgba(255, 255, 255, 0.10);
       box-shadow: 0 10px 28px rgba(0, 0, 0, 0.42), inset 0 1px 0 rgba(255, 255, 255, 0.09);
     }
-    .kpi-lbl { font-size: 11.5px; color: var(--muted); margin-bottom: 4px; display: flex; justify-content: space-between; align-items: center; }
-    .kpi-val { font-size: 24px; font-weight: 700; color: var(--text-strong); font-variant-numeric: tabular-nums; }
-    .kpi-sub { font-size: 11px; color: var(--muted); margin-top: 3px; }
+    .kpi-lbl { font-size: 11.3px; color: var(--muted); margin-bottom: 5px; display: flex; align-items: center; gap: 6px; }
+    .kpi-val { font-size: 24px; font-weight: 700; color: var(--text-strong); font-variant-numeric: tabular-nums; line-height: 1.2; }
+    .kpi-sub { font-size: 11px; color: var(--muted); margin-top: 4px; }
     .kpi.live { border-color: rgba(52, 211, 153, 0.35); background: linear-gradient(180deg, rgba(52,211,153,0.10), rgba(16,18,24,0.88)); }
     .kpi.live .kpi-val { color: var(--sage); }
-    .kpi.chat { border-color: rgba(167, 139, 250, 0.32); }
+    .kpi.chat { border-color: rgba(167, 139, 250, 0.30); }
     .kpi.chat .kpi-val { color: #C4B5FD; }
     .kpi.danger .kpi-val { color: var(--coral); }
     .kpi.amber .kpi-val { color: var(--amber); }
 
     .panel {
-      background: rgba(16, 18, 24, 0.82);
+      background: var(--surface);
       border: 1px solid rgba(255, 255, 255, 0.10);
       border-radius: 22px;
       padding: 18px 20px;
@@ -205,89 +220,81 @@
       justify-content: space-between;
       align-items: center;
       gap: 10px;
-      margin-bottom: 13px;
+      margin-bottom: 14px;
     }
-    .panel-head h2 { font-size: 15px; color: var(--text-strong); }
+    .panel-head h2 { font-size: 15px; color: var(--text-strong); display: flex; align-items: center; gap: 8px; }
     .filter-row { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
-    .manual-row { display: grid; grid-template-columns: 1.1fr 1.4fr auto; gap: 10px; }
+    .quick-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-bottom: 16px; }
+    .quick-grid .panel { margin-bottom: 0; }
+    .manual-row { display: grid; grid-template-columns: 1fr 1fr auto; gap: 8px; }
     .table-wrap { overflow-x: auto; }
-    table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+    table { width: 100%; border-collapse: collapse; font-size: 12.4px; }
     th, td {
-      padding: 10px 9px;
+      padding: 11px 9px;
       text-align: left;
-      border-bottom: 1px solid var(--border);
+      border-bottom: 1px solid rgba(255, 255, 255, 0.07);
       vertical-align: middle;
     }
-    th { font-size: 10.8px; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); white-space: nowrap; }
-    td.mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; color: var(--text-strong); font-weight: 600; white-space: nowrap; }
+    th { font-size: 10.6px; text-transform: uppercase; letter-spacing: 0.05em; color: var(--muted); white-space: nowrap; }
+    td.mono, .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; color: var(--text-strong); font-weight: 600; white-space: nowrap; }
+    .ip-head-row { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+    .visitor-name {
+      font-size: 12.8px;
+      font-weight: 700;
+      color: #FFFFFF;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+    }
+    .rename-btn {
+      width: 22px;
+      height: 22px;
+      border-radius: 999px;
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      background: rgba(255, 255, 255, 0.06);
+      color: #94A3B8;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      transition: all 0.14s ease;
+    }
+    .rename-btn:hover { color: #FFFFFF; border-color: rgba(96, 165, 250, 0.5); background: rgba(96, 165, 250, 0.16); }
     .row-actions { display: flex; gap: 6px; align-items: center; flex-wrap: nowrap; }
     .pill {
       display: inline-flex;
       align-items: center;
       gap: 5px;
-      padding: 2px 8px;
+      padding: 3px 9px;
       border-radius: 999px;
       font-size: 10.8px;
       font-weight: 600;
       white-space: nowrap;
     }
     .pill-ok { background: var(--sage-soft); color: var(--sage); }
+    .pill-vip { background: rgba(52, 211, 153, 0.18); border: 1px solid rgba(52, 211, 153, 0.40); color: #6EE7B7; }
     .pill-bad { background: var(--coral-soft); color: #FCA5A5; }
-    .pill-you { background: var(--accent-soft); color: #93C5FD; margin-left: 5px; }
+    .pill-you { background: var(--accent-soft); color: #93C5FD; }
     .pill-chat { background: var(--violet-soft); color: #DDD6FE; }
     .pill-muted { background: rgba(255,255,255,0.07); color: #9CA3AF; }
-    .pill-closed { background: rgba(248,113,113,0.10); color: #FDA4AF; }
-    .sub-txt { font-size: 10.8px; color: var(--muted); margin-top: 2px; max-width: 210px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .pill-closed { background: rgba(248,113,113,0.12); color: #FDA4AF; }
+    .sub-txt { font-size: 10.8px; color: var(--muted); margin-top: 3px; max-width: 215px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .last-seen-cell { font-size: 11.8px; color: #CBD5E1; white-space: nowrap; font-weight: 500; }
     .hidden { display: none !important; }
     .toast {
       position: fixed;
       bottom: 20px;
       right: 20px;
       padding: 10px 16px;
-      border-radius: 11px;
-      background: #141824;
+      border-radius: 999px;
+      background: rgba(20, 24, 36, 0.94);
+      backdrop-filter: blur(20px);
       border: 1px solid rgba(96,165,250,0.45);
       color: #FFFFFF;
-      font-size: 13px;
-      box-shadow: 0 14px 30px rgba(0,0,0,0.65);
+      font-size: 12.5px;
+      font-weight: 600;
+      box-shadow: 0 14px 32px rgba(0,0,0,0.65);
       z-index: 99;
-    }
-    @media (max-width: 900px) {
-      .kpi-grid { grid-template-columns: repeat(2, 1fr); }
-      .manual-row { grid-template-columns: 1fr; }
-    }
-    @media (max-width: 640px) {
-      .wrap { padding: 12px 12px 48px; }
-      .topbar {
-        top: 8px;
-        padding: 12px 14px;
-        border-radius: 22px;
-        gap: 10px;
-      }
-      .brand h1 { font-size: 15.5px; }
-      .brand p { font-size: 11px; }
-      .actions {
-        width: 100%;
-        gap: 6px;
-        overflow-x: auto;
-        flex-wrap: nowrap;
-        padding-bottom: 2px;
-        scrollbar-width: none;
-      }
-      .actions::-webkit-scrollbar { display: none; }
-      .actions .btn { white-space: nowrap; flex-shrink: 0; padding: 7px 12px; font-size: 11.5px; }
-      .kpi-grid { gap: 9px; margin-bottom: 10px; }
-      .kpi { padding: 13px 13px; border-radius: 18px; }
-      .kpi-val { font-size: 20px; }
-      .kpi-lbl { font-size: 10.8px; }
-      .kpi-sub { font-size: 10.2px; }
-      .panel { padding: 14px 13px; border-radius: 20px; }
-      .filter-row { width: 100%; gap: 6px; }
-      #searchInput { width: 100% !important; font-size: 16px !important; padding: 8px 14px !important; }
-      .login-card { margin: 28px auto; padding: 22px 18px; border-radius: 24px; }
-      .chat-modal-bd { padding: 0; align-items: flex-end; }
-      .chat-modal { width: 100%; max-height: 92dvh; border-radius: 24px 24px 0 0; border-bottom: none; }
-      .chat-bubble { max-width: 92%; font-size: 13.5px; }
     }
 
     /* === CHAT INSPECTOR POP-UP MODAL === */
@@ -296,8 +303,8 @@
       inset: 0;
       z-index: 95;
       background: rgba(0, 0, 0, 0.74);
-      backdrop-filter: blur(8px);
-      -webkit-backdrop-filter: blur(8px);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
       display: flex;
       align-items: center;
       justify-content: center;
@@ -308,7 +315,7 @@
       max-height: 86vh;
       background: #0B0C10;
       border: 1px solid rgba(255, 255, 255, 0.14);
-      border-radius: 18px;
+      border-radius: 22px;
       box-shadow: 0 28px 80px rgba(0, 0, 0, 0.85);
       display: flex;
       flex-direction: column;
@@ -333,11 +340,7 @@
       gap: 8px;
       flex-wrap: wrap;
     }
-    .chat-modal-sub {
-      font-size: 11.5px;
-      color: var(--muted);
-      margin-top: 2px;
-    }
+    .chat-modal-sub { font-size: 11.5px; color: var(--muted); margin-top: 2px; }
     .chat-thread-tabs {
       display: flex;
       gap: 6px;
@@ -348,7 +351,7 @@
       flex-shrink: 0;
     }
     .chat-thread-tab {
-      padding: 5px 11px;
+      padding: 5px 12px;
       border-radius: 999px;
       border: 1px solid rgba(255, 255, 255, 0.12);
       background: rgba(255, 255, 255, 0.04);
@@ -372,10 +375,10 @@
       gap: 12px;
     }
     .chat-bubble {
-      padding: 10px 14px;
-      border-radius: 14px;
+      padding: 11px 15px;
+      border-radius: 18px;
       font-size: 13px;
-      line-height: 1.6;
+      line-height: 1.62;
       white-space: pre-wrap;
       word-break: break-word;
       max-width: 88%;
@@ -384,32 +387,26 @@
       align-self: flex-end;
       background: #1D3557;
       border: 1px solid rgba(96, 165, 250, 0.35);
+      border-bottom-right-radius: 6px;
       color: #FFFFFF;
     }
     .chat-bubble.assistant {
       align-self: flex-start;
       background: #14161D;
       border: 1px solid rgba(255, 255, 255, 0.10);
+      border-bottom-left-radius: 6px;
       color: #E2E8F0;
     }
-    .chat-bubble-lbl {
-      font-size: 10.5px;
-      font-weight: 700;
-      color: var(--muted);
-      margin-bottom: 4px;
-      display: block;
-    }
+    .chat-bubble-lbl { font-size: 10.5px; font-weight: 700; color: var(--muted); margin-bottom: 4px; display: block; }
     .chat-bubble.user .chat-bubble-lbl { color: #93C5FD; }
-    .chat-empty-box {
-      text-align: center;
-      color: var(--muted);
-      padding: 36px 16px;
-      font-size: 13px;
-    }
+    .chat-empty-box { text-align: center; color: var(--muted); padding: 36px 16px; font-size: 13px; }
     .btn-chat-view {
       margin-top: 5px;
-      padding: 3px 9px;
-      border-radius: 8px;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 4px 10px;
+      border-radius: 999px;
       border: 1px solid rgba(167, 139, 250, 0.42);
       background: rgba(167, 139, 250, 0.14);
       color: #DDD6FE;
@@ -417,18 +414,45 @@
       font-weight: 600;
       cursor: pointer;
     }
-    .btn-chat-view:hover {
-      background: rgba(167, 139, 250, 0.28);
-      color: #FFFFFF;
+    .btn-chat-view:hover { background: rgba(167, 139, 250, 0.28); color: #FFFFFF; }
+
+    @media (max-width: 960px) {
+      .kpi-grid { grid-template-columns: repeat(2, 1fr); }
+      .quick-grid { grid-template-columns: 1fr; }
+      .manual-row { grid-template-columns: 1fr; }
+    }
+    @media (max-width: 640px) {
+      .wrap { padding: 12px 12px 48px; }
+      .topbar { top: 8px; padding: 12px 14px; border-radius: 22px; gap: 10px; }
+      .brand h1 { font-size: 15.2px; }
+      .brand p { font-size: 11px; }
+      .actions { width: 100%; gap: 6px; overflow-x: auto; flex-wrap: nowrap; padding-bottom: 2px; scrollbar-width: none; }
+      .actions::-webkit-scrollbar { display: none; }
+      .actions .btn { white-space: nowrap; flex-shrink: 0; padding: 7px 12px; font-size: 11.4px; }
+      .kpi-grid { gap: 9px; margin-bottom: 10px; }
+      .kpi { padding: 13px; border-radius: 18px; }
+      .kpi-val { font-size: 20px; }
+      .kpi-lbl { font-size: 10.6px; }
+      .kpi-sub { font-size: 10.2px; }
+      .panel { padding: 14px 13px; border-radius: 20px; }
+      .filter-row { width: 100%; gap: 6px; }
+      #searchInput { width: 100% !important; font-size: 16px !important; padding: 8px 14px !important; }
+      .login-card { margin: 28px auto; padding: 22px 18px; border-radius: 24px; }
+      .chat-modal-bd { padding: 0; align-items: flex-end; }
+      .chat-modal { width: 100%; max-height: 92dvh; border-radius: 24px 24px 0 0; border-bottom: none; }
+      .chat-bubble { max-width: 92%; font-size: 13.5px; }
     }
   </style>
 </head>
 <body>
   <div class="wrap">
-    <!-- LOGIN VIEW (PROTECTED BY CLOUDFLARE TURNSTILE) -->
+    <!-- LOGIN VIEW -->
     <section id="loginView" class="login-card">
-      <h2>🛡️ FIN101 Control Center</h2>
-      <p>Verify you are human with Cloudflare Turnstile and enter your Password to unlock live controls.</p>
+      <h2>
+        <span class="ico" style="color:#60A5FA;"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg></span>
+        <span>FIN101 Control Center</span>
+      </h2>
+      <p>Complete Cloudflare Turnstile verification and enter your Password to access live controls.</p>
       <form id="loginForm">
         <input type="password" id="adminKeyInput" class="input" placeholder="Enter Password..." autocomplete="current-password" required />
         <div class="cf-box" id="turnstileBox"></div>
@@ -437,7 +461,7 @@
       </form>
       <div class="cf-shield-note">Protected by Cloudflare Turnstile Bot Verification</div>
       <div style="margin-top:14px;text-align:center;">
-        <a href="/" style="color:var(--muted);font-size:12px;text-decoration:none;">← Back to FIN101 Study Hub</a>
+        <a href="/" style="color:var(--muted);font-size:12px;text-decoration:none;">Back to FIN101 Study Hub</a>
       </div>
     </section>
 
@@ -452,34 +476,61 @@
           </div>
         </div>
         <div class="actions">
-          <button class="btn active" id="autoRefreshBtn" type="button" title="Auto-refresh every 15s">⚡ Auto-Live: ON</button>
-          <a href="/" class="btn" style="text-decoration:none;">← Open Site</a>
-          <button class="btn btn-primary" id="refreshBtn" type="button">↻ Refresh</button>
-          <button class="btn btn-danger" id="clearLogsBtn" type="button">Clear All</button>
-          <button class="btn" id="logoutBtn" type="button">Logout</button>
+          <button class="btn active" id="autoRefreshBtn" type="button" title="Auto-refresh every 15s">
+            <span class="ico"><svg width="13.5" height="13.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg></span>
+            <span id="autoRefreshLbl">Auto-Live: ON</span>
+          </button>
+          <a href="/" class="btn">
+            <span class="ico"><svg width="13.5" height="13.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg></span>
+            <span>Open Site</span>
+          </a>
+          <button class="btn btn-primary" id="refreshBtn" type="button">
+            <span class="ico"><svg width="13.5" height="13.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg></span>
+            <span>Refresh</span>
+          </button>
+          <button class="btn btn-danger" id="clearLogsBtn" type="button">
+            <span class="ico"><svg width="13.5" height="13.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/></svg></span>
+            <span>Clear All</span>
+          </button>
+          <button class="btn" id="logoutBtn" type="button">
+            <span class="ico"><svg width="13.5" height="13.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg></span>
+            <span>Logout</span>
+          </button>
         </div>
       </header>
 
-      <!-- ROW 1: LIVE PRESENCE & TRAFFIC -->
+      <!-- ROW 1: LIVE PRESENCE, VIEWS & ACCESS -->
       <div class="kpi-grid">
         <div class="kpi live">
-          <div class="kpi-lbl"><span>🟢 Active Now (Open Tab)</span></div>
+          <div class="kpi-lbl">
+            <span class="live-dot"></span>
+            <span>Active Now (Open Tab)</span>
+          </div>
           <div class="kpi-val" id="kpiActiveNow">0</div>
           <div class="kpi-sub">Live heartbeat within 90s</div>
         </div>
         <div class="kpi">
-          <div class="kpi-lbl"><span>Total Visits / Unique IPs</span></div>
-          <div class="kpi-val"><span id="kpiTotalVisits">0</span> <span style="font-size:14px;color:var(--muted);font-weight:500;">/ <span id="kpiUnique">0</span> IPs</span></div>
-          <div class="kpi-sub">Your IP: <span id="kpiYourIp" style="color:var(--accent);font-family:monospace;">—</span></div>
+          <div class="kpi-lbl">
+            <span class="ico" style="color:#60A5FA;"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg></span>
+            <span>Views / Visits / IPs</span>
+          </div>
+          <div class="kpi-val"><span id="kpiPageViews">0</span> <span style="font-size:13px;color:var(--muted);font-weight:500;">views · <span id="kpiUnique">0</span> IPs</span></div>
+          <div class="kpi-sub">Visits: <span id="kpiTotalVisits">0</span> · Your IP: <span id="kpiYourIp" style="color:var(--accent);font-family:monospace;">—</span></div>
         </div>
         <div class="kpi amber">
-          <div class="kpi-lbl"><span>⏱ Total Time on Site</span></div>
+          <div class="kpi-lbl">
+            <span class="ico" style="color:#FBBF24;"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg></span>
+            <span>Total Time on Site</span>
+          </div>
           <div class="kpi-val" id="kpiTotalTime">0m</div>
           <div class="kpi-sub" id="kpiAvgTime">Combined active study time</div>
         </div>
         <div class="kpi danger">
-          <div class="kpi-lbl"><span>🚫 Blocked IPs</span></div>
-          <div class="kpi-val" id="kpiBlocked">0</div>
+          <div class="kpi-lbl">
+            <span class="ico" style="color:#F87171;"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="4.93" y1="4.93" x2="19.07" y2="19.07"/></svg></span>
+            <span>Blocked / Unlimited VIP</span>
+          </div>
+          <div class="kpi-val"><span id="kpiBlocked">0</span> <span style="font-size:13px;color:#6EE7B7;font-weight:600;">/ <span id="kpiVipCount">0</span> VIP</span></div>
           <div class="kpi-sub" id="kpiChDone">Chapters completed: 0</div>
         </div>
       </div>
@@ -487,60 +538,94 @@
       <!-- ROW 2: CHATGPT ANALYTICS -->
       <div class="kpi-grid">
         <div class="kpi chat">
-          <div class="kpi-lbl"><span>💬 ChatGPT Users (IPs)</span></div>
+          <div class="kpi-lbl">
+            <span class="ico" style="color:#C4B5FD;"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg></span>
+            <span>ChatGPT Users (IPs)</span>
+          </div>
           <div class="kpi-val" id="kpiChatIps">0</div>
           <div class="kpi-sub">Distinct IPs who asked ChatGPT</div>
         </div>
         <div class="kpi chat">
-          <div class="kpi-lbl"><span>✨ Total ChatGPT Questions</span></div>
+          <div class="kpi-lbl">
+            <span class="ico" style="color:#C4B5FD;"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg></span>
+            <span>Total ChatGPT Questions</span>
+          </div>
           <div class="kpi-val" id="kpiChatMsgs">0</div>
           <div class="kpi-sub">Total AI tutor prompts sent</div>
         </div>
         <div class="kpi chat">
-          <div class="kpi-lbl"><span>🗂 ChatGPT Conversations</span></div>
+          <div class="kpi-lbl">
+            <span class="ico" style="color:#C4B5FD;"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 17 12 22 22 17"/><polyline points="2 12 12 17 22 12"/></svg></span>
+            <span>ChatGPT Conversations</span>
+          </div>
           <div class="kpi-val" id="kpiChatConvs">0</div>
           <div class="kpi-sub">Total chapter chat threads</div>
         </div>
         <div class="kpi chat">
-          <div class="kpi-lbl"><span>📚 Chapters Asked in Chat</span></div>
+          <div class="kpi-lbl">
+            <span class="ico" style="color:#C4B5FD;"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg></span>
+            <span>Chapters Asked in Chat</span>
+          </div>
           <div class="kpi-val" id="kpiChatChapters">0</div>
           <div class="kpi-sub" id="kpiChatChaptersList">No chapters asked yet</div>
         </div>
       </div>
 
-      <!-- MANUAL BLOCK IP -->
-      <div class="panel">
-        <div class="panel-head">
-          <h2>🚫 Block an IP Address Manually</h2>
+      <!-- QUICK CONTROLS: GRANT UNLIMITED VIP + MANUAL BLOCK -->
+      <div class="quick-grid">
+        <div class="panel">
+          <div class="panel-head">
+            <h2>
+              <span class="ico" style="color:#6EE7B7;"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18.178 8c5.096 0 5.096 8 0 8-5.095 0-7.133-8-12.739-8-4.585 0-4.585 8 0 8 5.606 0 7.644-8 12.74-8z"/></svg></span>
+              <span>Grant Unlimited AI Credits</span>
+            </h2>
+          </div>
+          <form id="manualVipForm" class="manual-row">
+            <input type="text" id="vipIpInput" class="input" placeholder="IP e.g. 197.45.120.88" required />
+            <input type="text" id="vipNameInput" class="input" placeholder="Name (e.g. Ahmed)" />
+            <button type="submit" class="btn btn-vip">Grant Unlimited</button>
+          </form>
         </div>
-        <form id="manualBlockForm" class="manual-row">
-          <input type="text" id="blockIpInput" class="input" placeholder="e.g. 197.45.120.88" required />
-          <input type="text" id="blockReasonInput" class="input" placeholder="Reason (optional, e.g. Spam / Abuse)" />
-          <button type="submit" class="btn btn-danger">🚫 Block IP</button>
-        </form>
+        <div class="panel">
+          <div class="panel-head">
+            <h2>
+              <span class="ico" style="color:#FCA5A5;"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="4.93" y1="4.93" x2="19.07" y2="19.07"/></svg></span>
+              <span>Block an IP Address</span>
+            </h2>
+          </div>
+          <form id="manualBlockForm" class="manual-row">
+            <input type="text" id="blockIpInput" class="input" placeholder="IP e.g. 197.45.120.88" required />
+            <input type="text" id="blockReasonInput" class="input" placeholder="Reason (optional)" />
+            <button type="submit" class="btn btn-danger">Block IP</button>
+          </form>
+        </div>
       </div>
 
-      <!-- LIVE VISITORS TABLE -->
+      <!-- LIVE VISITORS TABLE (ACTIVE FIRST, OFFLINE BELOW) -->
       <div class="panel">
         <div class="panel-head">
-          <h2>👥 Visitors &amp; Live Activity (<span id="visitorsCountBadge">0</span>)</h2>
+          <h2>
+            <span class="ico" style="color:#60A5FA;"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg></span>
+            <span>Visitors &amp; Live Activity (<span id="visitorsCountBadge">0</span>)</span>
+          </h2>
           <div class="filter-row">
             <button class="btn btn-sm active" data-vfilter="all" type="button">All</button>
-            <button class="btn btn-sm" data-vfilter="active" type="button">🟢 Active Now</button>
-            <button class="btn btn-sm" data-vfilter="chat" type="button">💬 Used ChatGPT</button>
-            <button class="btn btn-sm" data-vfilter="blocked" type="button">🚫 Blocked</button>
-            <input type="text" id="searchInput" class="input" style="width:220px;padding:6px 10px;font-size:12px;" placeholder="Filter IP, device, page..." />
+            <button class="btn btn-sm" data-vfilter="active" type="button">Active Now</button>
+            <button class="btn btn-sm" data-vfilter="vip" type="button">Unlimited VIP</button>
+            <button class="btn btn-sm" data-vfilter="chat" type="button">Used ChatGPT</button>
+            <button class="btn btn-sm" data-vfilter="blocked" type="button">Blocked</button>
+            <input type="text" id="searchInput" class="input" style="width:210px;padding:6px 12px;font-size:12px;" placeholder="Search name, IP, page..." />
           </div>
         </div>
         <div class="table-wrap">
           <table>
             <thead>
               <tr>
-                <th>Live Tab Status</th>
-                <th>IP Address &amp; Location</th>
-                <th>Time &amp; Visits</th>
-                <th>Chapters</th>
-                <th>ChatGPT Usage</th>
+                <th>Status</th>
+                <th>Visitor / IP</th>
+                <th>Time &amp; Views</th>
+                <th>Opened Pages</th>
+                <th>ChatGPT</th>
                 <th>Quiz Score</th>
                 <th>Last Seen</th>
                 <th>Actions</th>
@@ -556,7 +641,10 @@
       <!-- BLOCKED IPS LIST -->
       <div class="panel">
         <div class="panel-head">
-          <h2>🛑 Blocked IPs (<span id="blockedCountBadge">0</span>)</h2>
+          <h2>
+            <span class="ico" style="color:#FCA5A5;"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><line x1="9" y1="9" x2="15" y2="15"/><line x1="15" y1="9" x2="9" y2="15"/></svg></span>
+            <span>Blocked IPs (<span id="blockedCountBadge">0</span>)</span>
+          </h2>
         </div>
         <div class="table-wrap">
           <table>
@@ -583,14 +671,15 @@
       <div class="chat-modal-head">
         <div>
           <div class="chat-modal-title">
-            <span>💬 ChatGPT Transcripts</span>
-            <span id="cmIpBadge" class="pill pill-you" style="margin-left:0;">—</span>
+            <span class="ico" style="color:#C4B5FD;"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg></span>
+            <span>ChatGPT Transcripts</span>
+            <span id="cmIpBadge" class="pill pill-you">—</span>
           </div>
           <div id="cmSubTxt" class="chat-modal-sub">Loading conversations...</div>
         </div>
         <div style="display:flex;gap:8px;align-items:center;">
-          <button id="cmBlockBtn" class="btn btn-danger btn-sm" type="button">🚫 Block IP</button>
-          <button id="cmCloseBtn" class="btn btn-sm" type="button" aria-label="Close">✕ Close</button>
+          <button id="cmBlockBtn" class="btn btn-danger btn-sm" type="button">Block IP</button>
+          <button id="cmCloseBtn" class="btn btn-sm" type="button" aria-label="Close">Close</button>
         </div>
       </div>
       <div id="cmThreadTabs" class="chat-thread-tabs hidden"></div>
@@ -607,6 +696,16 @@
       const API_URL = "/api/panel-ctrl-8x4m";
       const TURNSTILE_SITEKEY = "0x4AAAAAAHE2ZPESyoHqQXWt";
       const SESSION_KEY = "fin101_ctrl_session_v1";
+
+      const ICONS = {
+        edit: `<svg width="11.5" height="11.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg>`,
+        eye: `<svg width="12.5" height="12.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>`,
+        infinity: `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M18.178 8c5.096 0 5.096 8 0 8-5.095 0-7.133-8-12.739-8-4.585 0-4.585 8 0 8 5.606 0 7.644-8 12.74-8z"/></svg>`,
+        ban: `<svg width="12.5" height="12.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="4.93" y1="4.93" x2="19.07" y2="19.07"/></svg>`,
+        check: `<svg width="12.5" height="12.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>`,
+        trash: `<svg width="12.5" height="12.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/></svg>`,
+        msg: `<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>`,
+      };
 
       let sessionToken = sessionStorage.getItem(SESSION_KEY) || "";
       let latestData = null;
@@ -633,9 +732,45 @@
         return String(s || "").replace(/[&<>"']/g, (m) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[m]));
       }
 
-      function fmtTime(iso) {
+      function fmtFullTime(iso) {
         if (!iso) return "—";
         try { return new Date(iso).toLocaleString(); } catch { return iso; }
+      }
+
+      // Relative time up to 30 days, then full date
+      function fmtRelativeLastSeen(iso) {
+        if (!iso) return "—";
+        const d = new Date(iso);
+        const ms = d.getTime();
+        if (!Number.isFinite(ms)) return "—";
+        const diffSec = Math.max(0, Math.floor((Date.now() - ms) / 1000));
+        if (diffSec < 60) return "الآن";
+        const diffMin = Math.floor(diffSec / 60);
+        if (diffMin < 60) {
+          if (diffMin === 1) return "منذ دقيقة";
+          if (diffMin === 2) return "منذ دقيقتين";
+          if (diffMin <= 10) return `منذ ${diffMin} دقائق`;
+          return `منذ ${diffMin} دقيقة`;
+        }
+        const diffHr = Math.floor(diffMin / 60);
+        if (diffHr < 24) {
+          if (diffHr === 1) return "منذ ساعة";
+          if (diffHr === 2) return "منذ ساعتين";
+          if (diffHr <= 10) return `منذ ${diffHr} ساعات`;
+          return `منذ ${diffHr} ساعة`;
+        }
+        const diffDays = Math.floor(diffHr / 24);
+        if (diffDays < 30) {
+          if (diffDays === 1) return "منذ يوم";
+          if (diffDays === 2) return "منذ يومين";
+          if (diffDays <= 10) return `منذ ${diffDays} أيام`;
+          return `منذ ${diffDays} يوم`;
+        }
+        try {
+          return d.toLocaleDateString("en-GB", { year: "numeric", month: "short", day: "numeric" });
+        } catch {
+          return iso.slice(0, 10);
+        }
       }
 
       function fmtDuration(totalSec) {
@@ -663,10 +798,7 @@
             sitekey: TURNSTILE_SITEKEY,
             action: "panel_login",
             theme: "dark",
-            callback: (token) => {
-              tsToken = token;
-              loginErr.textContent = "";
-            },
+            callback: (token) => { tsToken = token; loginErr.textContent = ""; },
             "expired-callback": () => { tsToken = ""; },
             "error-callback": () => { tsToken = ""; },
           });
@@ -701,19 +833,22 @@
         const q = (document.getElementById("searchInput").value || "").trim().toLowerCase();
         const list = (latestData.visitors || []).filter((v) => {
           if (activeFilter === "active" && !v.isOnline) return false;
+          if (activeFilter === "vip" && !v.isVip) return false;
           if (activeFilter === "chat" && !(v.chat && v.chat.messages > 0)) return false;
           if (activeFilter === "blocked" && !v.isBlocked) return false;
           if (!q) return true;
-          return `${v.ip} ${v.country} ${v.city} ${v.ua} ${v.currentView || ""} ${v.chat?.lastQuestion || ""}`.toLowerCase().includes(q);
+          return `${v.name || ""} ${v.ip} ${v.country} ${v.city} ${v.ua} ${v.currentView || ""} ${(v.pagesVisited || []).join(" ")} ${v.chat?.lastQuestion || ""}`.toLowerCase().includes(q);
         });
 
         const cs = latestData.chatStats || {};
         const ss = latestData.studyStats || {};
 
         document.getElementById("kpiActiveNow").textContent = latestData.activeNowCount || 0;
+        document.getElementById("kpiPageViews").textContent = latestData.totalPageViews || latestData.totalVisits || 0;
         document.getElementById("kpiTotalVisits").textContent = latestData.totalVisits || 0;
         document.getElementById("kpiUnique").textContent = latestData.uniqueVisitors || 0;
         document.getElementById("kpiBlocked").textContent = latestData.blockedCount || 0;
+        document.getElementById("kpiVipCount").textContent = latestData.vipCount || 0;
         document.getElementById("kpiYourIp").textContent = latestData.yourIp || "—";
         document.getElementById("kpiTotalTime").textContent = fmtDuration(latestData.totalTimeSec || 0);
         const avgSec = latestData.uniqueVisitors > 0 ? Math.round((latestData.totalTimeSec || 0) / latestData.uniqueVisitors) : 0;
@@ -731,7 +866,7 @@
 
         document.getElementById("visitorsCountBadge").textContent = list.length;
         document.getElementById("blockedCountBadge").textContent = (latestData.blockedIps || []).length;
-        document.getElementById("lastUpdatedTxt").textContent = `Updated ${fmtTime(latestData.updatedAt)}`;
+        document.getElementById("lastUpdatedTxt").textContent = `Updated ${fmtRelativeLastSeen(latestData.updatedAt)}`;
 
         const vBody = document.getElementById("visitorsTbody");
         if (!list.length) {
@@ -741,30 +876,30 @@
             const isYou = v.ip === latestData.yourIp;
             const loc = [v.city, v.country].filter(Boolean).join(", ") || "—";
 
-            let liveHtml = '<span class="pill pill-muted">⚪ Offline</span>';
+            let liveHtml = '<span class="pill pill-muted"><span class="status-dot offline"></span> Offline</span>';
             if (v.isBlocked) {
-              liveHtml = '<span class="pill pill-bad">🚫 Blocked</span>';
+              liveHtml = `<span class="pill pill-bad">${ICONS.ban} Blocked</span>`;
             } else if (v.isOnline) {
               liveHtml = `<span class="pill pill-ok"><span class="live-dot"></span> Active Now</span>`;
             } else if (v.tabState === "closed") {
-              liveHtml = `<span class="pill pill-closed">🔴 Tab Closed</span>`;
+              liveHtml = `<span class="pill pill-closed"><span class="status-dot closed"></span> Tab Closed</span>`;
             }
             const viewSub = v.currentView ? `<div class="sub-txt">${esc(v.currentView)}</div>` : "";
 
+            const pagesArr = Array.isArray(v.pagesVisited) ? v.pagesVisited : [];
             const chVis = Array.isArray(v.chaptersVisited) ? v.chaptersVisited : [];
             const chDone = Number(v.chaptersCompleted) || 0;
-            const chHtml = (chVis.length || chDone)
-              ? `<div><strong>${chVis.length}/6</strong> <span style="color:var(--muted);font-size:11px;">opened</span></div>
-                 <div class="sub-txt">Done: ${chDone}/6 ${chVis.length ? `· ${esc(chVis.join(", "))}` : ""}</div>`
-              : `<span style="color:var(--muted);font-size:11.5px;">—</span>`;
+            const openedHtml = `
+              <div><strong>${pagesArr.length || chVis.length || 1}</strong> <span style="color:var(--muted);font-size:11px;">pages · ${chDone}/6 done</span></div>
+              <div class="sub-txt" title="${esc(pagesArr.join(", "))}">${pagesArr.length ? esc(pagesArr.join(", ")) : (chVis.length ? esc(chVis.join(", ")) : "Home")}</div>`;
 
             let chatHtml = `<span style="color:var(--muted);font-size:11.5px;">No chats</span>`;
             if (v.chat && (v.chat.messages > 0 || v.chat.conversations > 0)) {
               const chList = (v.chat.chapters || []).join(", ");
               chatHtml = `
-                <div><span class="pill pill-chat">💬 ${v.chat.messages} Qs · ${v.chat.conversations} chats</span></div>
+                <div><span class="pill pill-chat">${ICONS.msg} ${v.chat.messages} Qs · ${v.chat.conversations} chats</span></div>
                 <div class="sub-txt" title="${esc(v.chat.lastQuestion || "")}">${chList ? esc(chList) : ""}${v.chat.lastQuestion ? ` — “${esc(v.chat.lastQuestion)}”` : ""}</div>
-                <button class="btn-chat-view" type="button" data-view-chats="${esc(v.ip)}">👁 View Chats</button>`;
+                <button class="btn-chat-view" type="button" data-view-chats="${esc(v.ip)}">${ICONS.eye} View Chats</button>`;
             }
 
             const s = v.scores;
@@ -785,26 +920,45 @@
                 </div>`;
             }
 
+            const vipBadge = v.isAdmin
+              ? `<span class="pill pill-vip">${ICONS.infinity} ADMIN</span>`
+              : v.isVip
+              ? `<span class="pill pill-vip">${ICONS.infinity} VIP</span>`
+              : "";
+
+            const vipActionBtn = v.isAdmin
+              ? ""
+              : v.isVip
+              ? `<button class="btn btn-vip btn-sm" data-revoke-vip="${esc(v.ip)}" title="Revoke unlimited credits">${ICONS.infinity} Revoke</button>`
+              : `<button class="btn btn-sm" data-grant-vip="${esc(v.ip)}" data-vname="${esc(v.name || "")}" title="Grant unlimited credits">${ICONS.infinity} VIP</button>`;
+
             return `<tr>
               <td>${liveHtml}${viewSub}</td>
               <td>
-                <div class="mono">${esc(v.ip)}${isYou ? '<span class="pill pill-you">YOU</span>' : ""}</div>
+                <div class="ip-head-row">
+                  ${v.name ? `<span class="visitor-name">${esc(v.name)}</span>` : ""}
+                  <span class="mono" style="font-size:${v.name ? "11.4px" : "12.4px"};color:${v.name ? "var(--muted)" : "var(--text-strong)"};">${esc(v.ip)}</span>
+                  ${isYou ? '<span class="pill pill-you">YOU</span>' : ""}
+                  ${vipBadge}
+                  <button class="rename-btn" type="button" data-rename="${esc(v.ip)}" data-cur-name="${esc(v.name || "")}" title="Rename visitor">${ICONS.edit}</button>
+                </div>
                 <div class="sub-txt">${esc(loc)} · ${esc(v.ua || "—")}</div>
               </td>
               <td>
                 <div><strong>${fmtDuration(v.totalSeconds || 0)}</strong></div>
-                <div class="sub-txt">${v.visits} visits</div>
+                <div class="sub-txt">${v.pageViews || v.visits || 1} views · ${v.visits || 1} visits</div>
               </td>
-              <td>${chHtml}</td>
+              <td>${openedHtml}</td>
               <td>${chatHtml}</td>
               <td>${scoreHtml}</td>
-              <td style="color:var(--muted);font-size:11.5px;white-space:nowrap;">${esc(fmtTime(v.lastSeen))}</td>
+              <td class="last-seen-cell" dir="rtl" title="${esc(fmtFullTime(v.lastSeen))}">${esc(fmtRelativeLastSeen(v.lastSeen))}</td>
               <td>
                 <div class="row-actions">
+                  ${vipActionBtn}
                   ${v.isBlocked
-                    ? `<button class="btn btn-ok btn-sm" data-unblock="${esc(v.ip)}">✓ Unblock</button>`
-                    : `<button class="btn btn-danger btn-sm" data-block="${esc(v.ip)}" ${isYou ? "disabled title='Cannot block your own IP'" : ""}>🚫 Block</button>`}
-                  <button class="btn btn-ghost-del btn-sm" data-delete="${esc(v.ip)}" title="Delete visitor from log">🗑</button>
+                    ? `<button class="btn btn-ok btn-sm" data-unblock="${esc(v.ip)}">${ICONS.check} Unblock</button>`
+                    : `<button class="btn btn-danger btn-sm" data-block="${esc(v.ip)}" ${isYou ? "disabled title='Cannot block your own IP'" : ""}>${ICONS.ban} Block</button>`}
+                  <button class="btn btn-ghost-del btn-icon-only" data-delete="${esc(v.ip)}" title="Delete visitor from log" aria-label="Delete visitor">${ICONS.trash}</button>
                 </div>
               </td>
             </tr>`;
@@ -819,10 +973,49 @@
           bBody.innerHTML = bList.map((b) => `<tr>
             <td class="mono">${esc(b.ip)}</td>
             <td>${esc(b.reason || "Blocked by Admin")}</td>
-            <td style="color:var(--muted);font-size:11.8px;">${esc(fmtTime(b.blockedAt))}</td>
-            <td><button class="btn btn-ok btn-sm" data-unblock="${esc(b.ip)}">✓ Unblock</button></td>
+            <td class="last-seen-cell" dir="rtl" title="${esc(fmtFullTime(b.blockedAt))}">${esc(fmtRelativeLastSeen(b.blockedAt))}</td>
+            <td><button class="btn btn-ok btn-sm" data-unblock="${esc(b.ip)}">${ICONS.check} Unblock</button></td>
           </tr>`).join("");
         }
+
+        document.querySelectorAll("[data-rename]").forEach((btn) => {
+          btn.addEventListener("click", async () => {
+            const ip = btn.dataset.rename;
+            const cur = btn.dataset.curName || "";
+            const next = prompt(`Set name / label for ${ip} (leave empty to clear):`, cur);
+            if (next === null) return;
+            try {
+              await apiCall("POST", { action: "rename_visitor", ip, name: next.trim() });
+              showToast(next.trim() ? `Named ${ip} as "${next.trim()}"` : `Cleared name for ${ip}`);
+              loadDashboard();
+            } catch (err) { showToast(err.message); }
+          });
+        });
+
+        document.querySelectorAll("[data-grant-vip]").forEach((btn) => {
+          btn.addEventListener("click", async () => {
+            const ip = btn.dataset.grantVip;
+            const existingName = btn.dataset.vname || "";
+            const name = prompt(`Grant Unlimited AI Credits to ${ip}.\nEnter a name for this person (optional):`, existingName);
+            if (name === null) return;
+            try {
+              await apiCall("POST", { action: "grant_vip", ip, name: name.trim() });
+              showToast(`Granted Unlimited VIP to ${name.trim() || ip}`);
+              loadDashboard();
+            } catch (err) { showToast(err.message); }
+          });
+        });
+
+        document.querySelectorAll("[data-revoke-vip]").forEach((btn) => {
+          btn.addEventListener("click", async () => {
+            const ip = btn.dataset.revokeVip;
+            try {
+              await apiCall("POST", { action: "revoke_vip", ip });
+              showToast(`Revoked Unlimited VIP from ${ip}`);
+              loadDashboard();
+            } catch (err) { showToast(err.message); }
+          });
+        });
 
         document.querySelectorAll("[data-block]").forEach((btn) => {
           btn.addEventListener("click", async () => {
@@ -872,22 +1065,16 @@
       const cmBody = document.getElementById("cmBody");
       let cmState = { ip: "", isBlocked: false, threads: [], activeIdx: 0 };
 
-      function closeChatInspector() {
-        cmModal.classList.add("hidden");
-      }
+      function closeChatInspector() { cmModal.classList.add("hidden"); }
       document.getElementById("cmCloseBtn").addEventListener("click", closeChatInspector);
-      cmModal.addEventListener("click", (e) => {
-        if (e.target === cmModal) closeChatInspector();
-      });
-      document.addEventListener("keydown", (e) => {
-        if (e.key === "Escape" && !cmModal.classList.contains("hidden")) closeChatInspector();
-      });
+      cmModal.addEventListener("click", (e) => { if (e.target === cmModal) closeChatInspector(); });
+      document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !cmModal.classList.contains("hidden")) closeChatInspector(); });
 
       function renderChatInspectorMessages() {
         const threads = cmState.threads || [];
         if (!threads.length) {
           cmTabs.classList.add("hidden");
-          cmBody.innerHTML = `<div class="chat-empty-box">No saved ChatGPT messages found for this IP / network (they may have been cleared or expired).</div>`;
+          cmBody.innerHTML = `<div class="chat-empty-box">No saved ChatGPT messages found for this IP / network.</div>`;
           return;
         }
         cmTabs.classList.remove("hidden");
@@ -918,11 +1105,11 @@
         const isYou = latestData && cmState.ip === latestData.yourIp;
         if (cmState.isBlocked) {
           cmBlockBtn.className = "btn btn-ok btn-sm";
-          cmBlockBtn.textContent = "✓ Unblock IP";
+          cmBlockBtn.innerHTML = `${ICONS.check} Unblock IP`;
           cmBlockBtn.disabled = false;
         } else {
           cmBlockBtn.className = "btn btn-danger btn-sm";
-          cmBlockBtn.textContent = "🚫 Block IP";
+          cmBlockBtn.innerHTML = `${ICONS.ban} Block IP`;
           cmBlockBtn.disabled = !!isYou;
           cmBlockBtn.title = isYou ? "Cannot block your own IP" : "Block this IP";
         }
@@ -944,15 +1131,13 @@
           }
           syncModalBlockBtn();
           loadDashboard(true);
-        } catch (err) {
-          showToast(err.message);
-        }
+        } catch (err) { showToast(err.message); }
       });
 
       async function openChatInspector(ip) {
         const vis = (latestData?.visitors || []).find((v) => v.ip === ip);
         cmState = { ip, isBlocked: !!vis?.isBlocked, threads: [], activeIdx: 0 };
-        cmIpBadge.textContent = ip;
+        cmIpBadge.textContent = vis?.name ? `${vis.name} (${ip})` : ip;
         const loc = vis ? [vis.city, vis.country].filter(Boolean).join(", ") : "";
         cmSubTxt.textContent = `${loc ? loc + " · " : ""}${vis?.ua || "Loading conversations..."}`;
         syncModalBlockBtn();
@@ -1018,14 +1203,8 @@
         try {
           const res = await fetch(API_URL, {
             method: "POST",
-            headers: {
-              "Content-Type": "application/json",
-              "x-admin-key": pwd,
-            },
-            body: JSON.stringify({
-              action: "login",
-              "cf-turnstile-response": tsToken,
-            }),
+            headers: { "Content-Type": "application/json", "x-admin-key": pwd },
+            body: JSON.stringify({ action: "login", "cf-turnstile-response": tsToken }),
           });
           const data = await res.json().catch(() => ({}));
           if (!res.ok || !data.sessionToken) {
@@ -1055,7 +1234,7 @@
       document.getElementById("autoRefreshBtn").addEventListener("click", (e) => {
         autoLive = !autoLive;
         e.currentTarget.classList.toggle("active", autoLive);
-        e.currentTarget.textContent = autoLive ? "⚡ Auto-Live: ON" : "⚡ Auto-Live: OFF";
+        document.getElementById("autoRefreshLbl").textContent = autoLive ? "Auto-Live: ON" : "Auto-Live: OFF";
         restartAutoLive();
       });
 
@@ -1068,7 +1247,7 @@
       });
 
       document.getElementById("clearLogsBtn").addEventListener("click", async () => {
-        if (!confirm("Reset ALL visitors & log? (Blocked IPs will be kept)")) return;
+        if (!confirm("Reset ALL visitors & log? (Blocked & VIP IPs will be kept)")) return;
         try {
           await apiCall("POST", { action: "clear_logs" });
           showToast("All visitor logs cleared");
@@ -1076,8 +1255,19 @@
         } catch (err) { showToast(err.message); }
       });
 
-      document.getElementById("logoutBtn").addEventListener("click", () => {
-        showLogin("");
+      document.getElementById("logoutBtn").addEventListener("click", () => showLogin(""));
+
+      document.getElementById("manualVipForm").addEventListener("submit", async (e) => {
+        e.preventDefault();
+        const ip = document.getElementById("vipIpInput").value.trim();
+        const name = document.getElementById("vipNameInput").value.trim();
+        try {
+          await apiCall("POST", { action: "grant_vip", ip, name });
+          document.getElementById("vipIpInput").value = "";
+          document.getElementById("vipNameInput").value = "";
+          showToast(`Granted Unlimited VIP to ${name || ip}`);
+          loadDashboard();
+        } catch (err) { showToast(err.message); }
       });
 
       document.getElementById("manualBlockForm").addEventListener("submit", async (e) => {

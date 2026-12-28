@@ -56,12 +56,16 @@ export async function POST(request) {
 
     const eventType = String(body?.event || (body?.scoreOnly ? "score" : "visit")).slice(0, 20);
     const isVisit = eventType === "visit";
+    const isPageview = eventType === "pageview" || isVisit;
     const isLeave = eventType === "leave";
     const page = String(body?.page || "/").slice(0, 80);
     const currentView = String(body?.currentView || "").slice(0, 64);
     const durationDelta = Math.max(0, Math.min(180, Math.round(Number(body?.durationSec) || 0)));
     const incomingScores = sanitizeScores(body?.scores);
     const incomingChVisited = sanitizeChapters(body?.chaptersVisited);
+    const incomingPages = Array.isArray(body?.pagesVisited)
+      ? body.pagesVisited.map((x) => String(x || "").trim().slice(0, 48)).filter(Boolean).slice(0, 40)
+      : [];
     const incomingChCompleted = Number.isFinite(Number(body?.chaptersCompleted))
       ? Math.max(0, Math.min(6, Math.round(Number(body.chaptersCompleted))))
       : null;
@@ -98,6 +102,8 @@ export async function POST(request) {
     }
 
     const mergedChVisited = [...new Set([...sanitizeChapters(existing.chaptersVisited), ...incomingChVisited])];
+    const existingPages = Array.isArray(existing.pagesVisited) ? existing.pagesVisited : [];
+    const mergedPages = [...new Set([...existingPages, ...incomingPages, ...(currentView ? [currentView] : [])])].slice(0, 40);
     const mergedChCompleted =
       incomingChCompleted !== null
         ? Math.max(Number(existing.chaptersCompleted) || 0, incomingChCompleted)
@@ -111,6 +117,8 @@ export async function POST(request) {
       visits: isVisit
         ? (Number(existing.visits) || 0) + 1
         : Math.max(1, Number(existing.visits) || 1),
+      pageViews: (Number(existing.pageViews) || Number(existing.visits) || 0) + (isPageview ? 1 : 0),
+      pagesVisited: mergedPages,
       firstSeen: existing.firstSeen || now,
       lastSeen: now,
       lastHeartbeat: isLeave ? (existing.lastHeartbeat || now) : now,
