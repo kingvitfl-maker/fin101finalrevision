@@ -3739,10 +3739,17 @@ p, .sm-en-p, .c-en, .ai-chat-p, .sm-ex-q, .sm-ex-a {
   }
 }
 
-/* Crisp accessible keyboard focus rings (invisible on mouse click) */
+/* Crisp accessible keyboard focus rings (invisible on mouse click; excluded on pill-wrapped inputs) */
 :is(button, a, input, textarea, select, [tabindex]):focus-visible {
   outline: 2px solid rgba(96, 165, 250, 0.78);
   outline-offset: 2px;
+}
+.ai-drawer-input:focus,
+.ai-drawer-input:focus-visible,
+.search-box input:focus,
+.search-box input:focus-visible {
+  outline: none !important;
+  box-shadow: none !important;
 }
 
 /* === MAIN SITE ANTI-SLOP VISUAL OVERHAUL (Linear / Apple OLED Precision) === */
