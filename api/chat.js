@@ -332,10 +332,29 @@ export async function POST(request) {
       const qKey = baseQuotaKey(sectionKey);
       if (sectionKey.includes("__")) {
         if (netState.sections && netState.sections[sectionKey]) {
+          if (!netState.adminArchive || typeof netState.adminArchive !== "object") netState.adminArchive = {};
+          if (Array.isArray(netState.sections[sectionKey].messages) && netState.sections[sectionKey].messages.length) {
+            netState.adminArchive[sectionKey] = {
+              title: netState.sections[sectionKey].title || sectionKey.toUpperCase(),
+              updatedAt: netState.sections[sectionKey].updatedAt || now,
+              deletedByUser: true,
+              messages: netState.sections[sectionKey].messages.slice(-60),
+            };
+          }
           delete netState.sections[sectionKey];
         }
       } else {
         const entry = normalizeSectionEntry(netState, sectionKey);
+        if (entry.messages.length) {
+          if (!netState.adminArchive || typeof netState.adminArchive !== "object") netState.adminArchive = {};
+          const prevArc = netState.adminArchive[sectionKey]?.messages || [];
+          netState.adminArchive[sectionKey] = {
+            title: entry.title || sectionKey.toUpperCase(),
+            updatedAt: entry.updatedAt || now,
+            deletedByUser: true,
+            messages: (entry.messages.length >= prevArc.length ? entry.messages : prevArc).slice(-60),
+          };
+        }
         entry.messages = [];
         entry.clearedAt = now;
         entry.updatedAt = now;
@@ -469,6 +488,18 @@ FORMATTING & LANGUAGE RULES (STRICT):
         if (entry.messages.length > MAX_MSGS_PER_SECTION) {
           entry.messages = entry.messages.slice(-MAX_MSGS_PER_SECTION);
         }
+        // Keep persistent Admin audit archive so clearing chat on client never hides transcripts from Control Center
+        if (!netState.adminArchive || typeof netState.adminArchive !== "object") netState.adminArchive = {};
+        const arc = netState.adminArchive[sectionKey] || { title: pageTitle, updatedAt: Date.now(), deletedByUser: false, messages: [] };
+        arc.title = pageTitle;
+        arc.updatedAt = Date.now();
+        arc.deletedByUser = false;
+        arc.messages.push(
+          { role: "user", content: question },
+          { role: "assistant", content: reply, provider: adminVip ? p.label : "ChatGPT" }
+        );
+        if (arc.messages.length > 60) arc.messages = arc.messages.slice(-60);
+        netState.adminArchive[sectionKey] = arc;
         await writeNetworkChatState(netKey, netState);
 
         try {

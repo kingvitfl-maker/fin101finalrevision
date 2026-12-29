@@ -254,20 +254,60 @@ export async function POST(request) {
     }
     const netKey = getNetworkKey(ip);
     const netState = await readNetworkChatState(netKey);
-    const threads = Object.entries(netState.sections || {})
-      .filter(([, v]) => v && Array.isArray(v.messages) && v.messages.length > 0)
-      .map(([k, v]) => ({
-        key: k,
-        title: v.title || k.toUpperCase(),
-        used: Number(v.used) || 0,
-        updatedAt: v.updatedAt || null,
-        messages: v.messages.map((m) => ({
+    const mergedMap = new Map();
+    for (const [k, v] of Object.entries(netState.adminArchive || {})) {
+      if (v && Array.isArray(v.messages) && v.messages.length > 0) {
+        mergedMap.set(k, {
+          key: k,
+          title: (v.title || k.toUpperCase()) + (v.deletedByUser ? " (Cleared by user)" : ""),
+          used: Number(netState.sections?.[k]?.used) || 0,
+          updatedAt: v.updatedAt || null,
+          messages: v.messages,
+        });
+      }
+    }
+    for (const [k, v] of Object.entries(netState.sections || {})) {
+      if (v && Array.isArray(v.messages) && v.messages.length > 0) {
+        const prev = mergedMap.get(k);
+        if (!prev || v.messages.length >= prev.messages.length) {
+          mergedMap.set(k, {
+            key: k,
+            title: v.title || k.toUpperCase(),
+            used: Number(v.used) || 0,
+            updatedAt: v.updatedAt || null,
+            messages: v.messages,
+          });
+        }
+      }
+    }
+    const threads = [...mergedMap.values()]
+      .map((t) => ({
+        key: t.key,
+        title: t.title,
+        used: t.used,
+        updatedAt: t.updatedAt,
+        messages: t.messages.map((m) => ({
           role: m.role === "user" ? "user" : "assistant",
           content: String(m.content || ""),
           provider: m.provider || "",
         })),
       }))
       .sort((a, b) => (Number(b.updatedAt) || 0) - (Number(a.updatedAt) || 0));
+
+    // Legacy fallback: if user cleared chat before adminArchive existed, still show recorded lastQuestion
+    const visChat = state.visitors?.[ip]?.chat;
+    if (!threads.length && visChat && visChat.lastQuestion) {
+      threads.push({
+        key: (visChat.chapters && visChat.chapters[0]) || "cleared",
+        title: `${(visChat.chapters && visChat.chapters.join(", ").toUpperCase()) || "Chat"} (Cleared by user)`,
+        used: Number(visChat.messages) || 1,
+        updatedAt: visChat.lastChatAt ? new Date(visChat.lastChatAt).getTime() : Date.now(),
+        messages: [
+          { role: "user", content: String(visChat.lastQuestion), provider: "" },
+          { role: "assistant", content: "(User cleared this chat before audit archive was enabled — future cleared chats will preserve the full transcript automatically.)", provider: "System" },
+        ],
+      });
+    }
 
     return Response.json(
       {
