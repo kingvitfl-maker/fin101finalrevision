@@ -606,6 +606,256 @@
   }
 
   // ==================== VIEW 2: CHAPTERS (ENGLISH PRIMARY + OPTIONAL ARABIC) ====================
+  const STUDY_MODE_GUIDES = {
+    ch1: {
+      story: "تخيل إن معاك 100 جنيه بس، ونفسك تشتري كتاب بـ 80 جنيه، وجبة بـ 70 جنيه، ولعبة بـ 60 جنيه. فلوسك محدودة بس رغباتك أكبر من اللي معاك! دي بالظبط فكرة <strong>Scarcity (الندرة)</strong> — وبسببها لازم تختار حاجة واحدة (<strong>Choice</strong>)، وأفضل حاجة ضحّيت بيها عشان تاخدها هي الـ <strong>Opportunity Cost</strong>.",
+      parts: [
+        {
+          h: "1. Scarcity → Choice → Opportunity Cost",
+          en: "<strong>Definition:</strong> Scarcity is the inability to satisfy all unlimited human wants with limited resources. Opportunity Cost = the single highest-valued (next-best) alternative given up.",
+          ar: "يعني الندرة مش معناها الفقر! حتى الدول الغنية عندها ندرة. وتكلفة الفرصة البديلة هي قيمة <strong>أفضل بديل واحد بس</strong> سبته مش كل البدائل.",
+          ex: "مثال بالأرقام: لو الاقتصاد يقدر ينتج 2X أو 5Y، يبقى OC of 1X = 5Y ÷ 2X = 2.5Y (كل وحدة X بتكلّفنا 2.5 وحدة Y)."
+        },
+        {
+          h: "2. Micro vs. Macro & Goods vs. Services",
+          en: "<strong>Microeconomics:</strong> individual households, firms & single markets. <strong>Macroeconomics:</strong> national aggregates (GDP, Inflation, National Unemployment).",
+          ar: "<strong>Goods</strong> سلع ملموسة (عربيات، كتب)، و<strong>Services</strong> خدمات غير ملموسة (تعليم، مواصلات). والجزئي يركز على فرد أو سوق واحد، والكلي على البلد كلها.",
+          ex: "مثال امتحان: سعر الخشب وأثره على المباني = Micro | معدل التضخم أو البطالة في الدولة = Macro."
+        },
+        {
+          h: "3. PPC / PPF & Increasing Opportunity Cost",
+          en: "<strong>PPC:</strong> Maximum combinations of 2 goods when all resources are used fully & efficiently (fixed resources + fixed technology).",
+          ar: "ليه الـ PPC مقعّر (Concave / Bowed-Out)؟ عشان الموارد مش متشابهة، فكل ما تزود إنتاج سلعة بتضحي بكمية أكبر من التانية (<strong>Increasing Opportunity Cost</strong>).",
+          ex: "النقط: على الخط = Efficient | جوه الخط = Inefficient (بطالة) | بره الخط = Unattainable (تتحقق بس بـ Economic Growth → Outward Shift)."
+        }
+      ],
+      rules: [
+        "قاعدة الامتحان 1: لو السؤال عن سوق واحد أو شركة أو منتج → <strong>Microeconomics</strong>؛ لو عن التضخم أو البطالة القومية أو GDP → <strong>Macroeconomics</strong>.",
+        "قاعدة الامتحان 2: احفظ عوائد الإنتاج زي اسمك: <strong>Land → Rent</strong> | <strong>Labour → Wages</strong> | <strong>Capital → Interest</strong> | <strong>Entrepreneurship → Profit</strong>.",
+        "قاعدة الامتحان 3: <strong>Capital</strong> في الاقتصاد معناها آلات ومصانع ومعدات — مش الفلوس!"
+      ],
+      mcq: {
+        q: "Quick Check: If an economy can produce either 15 units of A or 30 units of B, what is the opportunity cost of 1 unit of A?",
+        opts: ["A) 0.5 units of B", "B) 2 units of B", "C) 15 units of B", "D) 30 units of B"],
+        ans: 1,
+        fb: "الإجابة الصحيحة B (2 units of B) لأن: OC of 1A = 30B ÷ 15A = 2B."
+      }
+    },
+    ch2: {
+      story: "تخيل إن سعر القهوة زاد من 40 لـ 60 جنيه؛ ساعتها بتقلل عدد الكوبايات اللي بتشربها وده اسمه <strong>تحرّك على نفس منحنى الطلب (Movement Along D)</strong>. لكن لو مرتبك زاد أو سعر الشاي (البديل) غلي جداً، هتشتري قهوة أكتر عند نفس السعر — وهنا منحنى الطلب كله بيتنقل يمين (<strong>Shift Right</strong>)!",
+      parts: [
+        {
+          h: "1. Movement Along vs. Shift (#1 Exam Trap)",
+          en: "<strong>ΔQd / ΔQs (Movement Along):</strong> Caused ONLY by a change in the good's OWN price (ΔP). <strong>ΔD / ΔS (Shift):</strong> Caused by non-price factors.",
+          ar: "أكبر فخ في الامتحان: سعر السلعة نفسها عمره ما ينقل المنحنى أبداً! بيحركك بس من نقطة لنقطة على نفس الخط.",
+          ex: "مثال: سعر القهوة زاد ← Movement Up along Coffee D (NO shift) | لكن طلب الشاي (Substitute) ← Shifts RIGHT."
+        },
+        {
+          h: "2. Demand Shifters (Buyers' Side)",
+          en: "Substitutes (Py↑ ⇒ D Right), Complements (Py↑ ⇒ D Left), Normal Goods (Income↑ ⇒ D Right), Inferior Goods (Income↑ ⇒ D Left), Tastes, Population, Expectations.",
+          ar: "البديل (لحمة/فراخ) علاقته طردية، والمكمّل (عربية/بنزين) علاقته عكسية. والسلعة الرديئة (Inferior) لما دخلك يزيد بتشتري منها أقل!",
+          ex: "مثال: لو متوقع إن سعر الموبايلات هيغلى الشهر الجاي ← طلبك النهارده يزيد (D Shifts Right)."
+        },
+        {
+          h: "3. Supply Shifters (Sellers' Side)",
+          en: "Input prices/wages/energy (Cost↑ ⇒ S Left), Technology (Tech↑ ⇒ S Right), Taxes (S Left), Subsidies (S Right), Number of Sellers.",
+          ar: "أي حاجة تخص تكلفة التصنيع، الأجور، الطاقة، التكنولوجيا، أو الضرائب بتأثر على <strong>منحنى العرض (Supply) بس</strong> — مش الطلب!",
+          ex: "مثال: ارتفاع أسعار الحديد أو أجور عمال المصنع ← Car Supply Shifts LEFT (منحنى الطلب ما بيتحركش)."
+        }
+      ],
+      rules: [
+        "قاعدة الامتحان 1: أي جملة بتقول 'A rise in the price of X shifts the demand/supply curve of X' → <strong>FALSE فوراً</strong>!",
+        "قاعدة الامتحان 2: <strong>Wages / Energy / Raw Materials / Technology</strong> = بتأثر على <strong>Supply فقط</strong>.",
+        "قاعدة الامتحان 3: <strong>Increase = Shift Right</strong> دايماً، و<strong>Decrease = Shift Left</strong> دايماً (للـ Demand والـ Supply)."
+      ],
+      mcq: {
+        q: "Quick Check: Higher wages for steel workers will affect the car market by:",
+        opts: ["A) Shifting Demand for cars Left", "B) Shifting Supply of cars Left", "C) Shifting Supply of cars Right", "D) Causing movement along Demand only"],
+        ans: 1,
+        fb: "الإجابة الصحيحة B لأن الأجور تكلفة إنتاج (Input Cost) فبتنقل منحنى العرض (Supply) لليسار — مش الطلب!"
+      }
+    },
+    ch3: {
+      story: "تخيل سوق شقق للإيجار متوازن عند 6,000 جنيه (<strong>P*</strong>). لو الحكومة قالت ممنوع حد يأجر بأكتر من 4,000 (<strong>Price Ceiling</strong> تحت التوازن)، المستأجرين هيتزاحموا وأصحاب الشقق هيسحبوا شققهم ← يحصل <strong>عجز (Shortage) وسوق سوداء</strong>! العكس في الحد الأدنى للأجور (<strong>Price Floor</strong> فوق التوازن) ← يعمل <strong>فائض عمالة (Unemployment)</strong>.",
+      parts: [
+        {
+          h: "1. Equilibrium, Surplus & Shortage",
+          en: "<strong>At P*:</strong> Qd = Qs. <strong>Above P*:</strong> Qs > Qd (Surplus → P falls). <strong>Below P*:</strong> Qd > Qs (Shortage → P rises).",
+          ar: "السوق بيصلّح نفسه لوحده: لو السعر عالي وفيه بضاعة راكدة (Surplus) التجار يرخصوا؛ لو السعر قليل والناس بتتخانق عليها (Shortage) السعر يطلع.",
+          ex: "مثال: عند P = $4 لو Qd = 16 و Qs = 10 ← فيه Shortage = 6 وحدات."
+        },
+        {
+          h: "2. Simultaneous Shifts (The 'Uncertain' Rule)",
+          en: "When BOTH D and S shift together: ONE variable (P* or Q*) is certain, and the OTHER is ALWAYS <strong>Uncertain (?)</strong> unless shift sizes are given!",
+          ar: "لو الطلب والعرض اتحركوا في نفس الاتجاه (الاتنين يمين أو الاتنين شمال) ← <strong>Q* مؤكدة و P* Uncertain</strong>. لو عكس بعض ← <strong>P* مؤكدة و Q* Uncertain</strong>.",
+          ex: "مثال: D ↑ و S ↑ مع بعض ← Q* تزيد حتماً (↑) لكن P* غير مؤكدة (Uncertain)."
+        },
+        {
+          h: "3. Binding Price Ceiling vs. Price Floor",
+          en: "<strong>Ceiling</strong> binds ONLY below P* (causes Shortage + Black Market; Fix: Shift S Right via subsidy/imports). <strong>Floor</strong> binds ONLY above P* (causes Surplus; Fix: Gov buys surplus → Shift D Right).",
+          ar: "السقف (Ceiling) عشان يشتغل لازم يكون <strong>تحت P*</strong> (لو فوق P* يبقى Non-binding ومالوش تأثير). والأرضية (Floor) لازم تكون <strong>فوق P*</strong>.",
+          ex: "مثال: Minimum Wage = Binding Price Floor above equilibrium wage → Labor Surplus (Unemployment)."
+        }
+      ],
+      rules: [
+        "قاعدة الامتحان 1: سقف سعري فوق التوازن = <strong>Ineffective / Non-binding</strong>. أرضية سعرية تحت التوازن = <strong>Non-binding</strong>.",
+        "قاعدة الامتحان 2: أي سؤال فيه <strong>Both D and S shift</strong> → لازم تكتب واحدة أكيدة والتانية <strong>Uncertain</strong>!",
+        "قاعدة الامتحان 3: علاج عجز الـ Ceiling = <strong>Shift Supply Right</strong> | علاج فائض الـ Floor = <strong>Shift Demand Right</strong>."
+      ],
+      mcq: {
+        q: "Quick Check: If BOTH Demand increases and Supply decreases simultaneously, what happens to P* and Q*?",
+        opts: ["A) P* rises, Q* is uncertain", "B) P* is uncertain, Q* rises", "C) Both P* and Q* rise", "D) P* falls, Q* is uncertain"],
+        ans: 0,
+        fb: "الإجابة الصحيحة A: زيادة الطلب ونقص العرض الاتنين بيرفعوا P*، لكن تأثيرهم على Q* متعاكس فتبقى Q* Uncertain!"
+      }
+    },
+    ch4: {
+      story: "تخيل صيدلية رفعت سعر الأنسولين 20%؛ المريض مضطر يشتريه برضو فالكمية تقريباً ما بتقلش ← ده <strong>Inelastic</strong> والإيراد الكلي (TR) بيزيد! لكن لو مطعم بيتزا رفع السعر 20% والناس راحت لمطاعم تانية فالكمية وقعت 50% ← ده <strong>Elastic</strong> والإيراد الكلي (TR) بيقل!",
+      parts: [
+        {
+          h: "1. Midpoint PED Formula",
+          en: "<strong>PED = [(Q₂ − Q₁) ÷ ((Q₁+Q₂)/2)] ÷ [(P₂ − P₁) ÷ ((P₁+P₂)/2)]</strong>. Always negative; we take |PED| to classify.",
+          ar: "بنستخدم دايماً قانون المنتصف (Midpoint) عشان النتيجة ما تتغيرش سواء السعر زاد أو قل، وبناخد القيمة المطلقة |PED|.",
+          ex: "مثال: |PED| > 1 = Elastic (منحنى مفرود Flat) | |PED| < 1 = Inelastic (منحنى واقف Steep) | |PED| = 1 = Unit Elastic."
+        },
+        {
+          h: "2. Total Revenue (TR = P × Q) Golden Rule",
+          en: "<strong>Elastic (|PED| > 1):</strong> P & TR move in OPPOSITE directions (P↓ ⇒ TR↑). <strong>Inelastic (|PED| < 1):</strong> P & TR move in SAME direction (P↑ ⇒ TR↑). <strong>Unit (=1):</strong> TR stays constant.",
+          ar: "عايز تزود الإيراد؟ لو السلعة مرنة (ليها بدائل كتير) <strong>اعمل خصم (P↓)</strong>. لو غير مرنة (ضرورية) <strong>ارفع السعر (P↑)</strong>.",
+          ex: "فخ امتحان: على منحنى طلب خطي مستقيم، المرونة بتتغير! فوق المنتصف Elastic، عند المنتصف Unit، تحت المنتصف Inelastic."
+        },
+        {
+          h: "3. IED (Income) & CPED (Cross-Price) Signs",
+          en: "<strong>IED:</strong> (+) Normal (0<IED<1 Necessity, IED>1 Luxury) | (−) Inferior. <strong>CPED:</strong> (+) Substitutes | (−) Complements | (0) Unrelated.",
+          ar: "في IED و CPED <strong>الإشارة (+ أو −) هي أهم حاجة!</strong> اوعى تشيل الإشارة السالبة فيهم!",
+          ex: "مثال: CPED = +1.4 ← Substitutes (بديلتان) | CPED = −0.8 ← Complements (مكملتان) | IED = −0.5 ← Inferior."
+        }
+      ],
+      rules: [
+        "قاعدة الامتحان 1: <strong>Vertical Demand</strong> = Perfectly Inelastic (|PED| = 0) | <strong>Horizontal Demand</strong> = Perfectly Elastic (|PED| = ∞).",
+        "قاعدة الامتحان 2: في الـ <strong>IED</strong> و<strong>CPED</strong> بنحتفظ بالإشارة الموجبة أو السالبة (عكس PED اللي بناخد قيمتها المطلقة).",
+        "قاعدة الامتحان 3: <strong>PES</strong> (مرونة العرض) دايماً موجبة، وبتبقى أعلى كل ما الوقت يكون أطول (Long Run)."
+      ],
+      mcq: {
+        q: "Quick Check: If a store lowers the price of headphones and its Total Revenue INCREASES, demand for headphones is:",
+        opts: ["A) Inelastic (|PED| < 1)", "B) Elastic (|PED| > 1)", "C) Unit Elastic (|PED| = 1)", "D) Perfectly Inelastic (|PED| = 0)"],
+        ans: 1,
+        fb: "الإجابة الصحيحة B: السعر نزل والإيراد زاد (اتجاهين عكس بعض) ⇒ الطلب مرن Elastic (|PED| > 1)."
+      }
+    },
+    ch5: {
+      story: "تخيل مطعم بيتزا فيه فرن واحد ثابت (<strong>Fixed Input = Capital</strong>). لما تشغّل أول عامل وعامل تاني، الإنتاج بيطير بسبب التخصص. لكن لما تحشر 10 عمال قدام فرن واحد، هيخبطوا في بعض وإنتاج كل عامل جديد يبدأ يقل! ده بالظبط <strong>Law of Diminishing Marginal Returns</strong>.",
+      parts: [
+        {
+          h: "1. Short Run vs. Long Run & TP, AP, MP",
+          en: "<strong>Short Run:</strong> At least ONE input is fixed (Capital). <strong>Long Run:</strong> ALL inputs are variable.<br><strong>AP = TP ÷ L</strong> | <strong>MP = ΔTP ÷ ΔL</strong>.",
+          ar: "الأجل القصير فيه عنصر واحد ثابت على الأقل، والطويل كله متغير. الناتج المتوسط AP = الإجمالي ÷ عدد العمال، والحدي MP = الزيادة في الإنتاج لما نزود عامل واحد.",
+          ex: "مثال: لو 3 عمال بينتجوا 60 و4 عمال بينتجوا 72 ← MP للعامل الرابع = (72 − 60) ÷ 1 = 12، و AP = 72 ÷ 4 = 18."
+        },
+        {
+          h: "2. Golden Relationship: MP vs. AP & TP",
+          en: "When <strong>MP > AP</strong> ⇒ AP rises. When <strong>MP < AP</strong> ⇒ AP falls. <strong>MP cuts AP at AP maximum!</strong> When <strong>MP = 0</strong> ⇒ TP is at its MAXIMUM!",
+          ar: "الـ MP عامل زي درجة آخر امتحان ليك: لو أعلى من معدلك (AP) بترفعه، ولو أقل منه بتنزله، وبتقطعه عند أعلى قمة ليه. ولما MP يوصل صفر ← الإنتاج الكلي TP بيكون في أقصى قمة!",
+          ex: "لو MP بقى سالب (< 0) ← الإنتاج الكلي TP بيبدأ يقل فعلياً (Stage III — خسارة ومرفوضة)."
+        },
+        {
+          h: "3. Three Stages of Production",
+          en: "<strong>Stage I:</strong> AP rising (0 to AP max). <strong>Stage II (Rational Zone):</strong> From AP max (MP=AP) until MP = 0 (TP max). <strong>Stage III:</strong> MP < 0 (TP falling).",
+          ar: "أي شركة عاقلة بتشتغل دايماً في <strong>Stage II (المرحلة التانية)</strong> بس — لا الأولى ولا التالتة!",
+          ex: "قاعدة سريعة: Diminishing Marginal Returns يبدأ أول ما <strong>MP يبدأ يقل</strong> (مش لما TP يقل!)."
+        }
+      ],
+      rules: [
+        "قاعدة الامتحان 1: <strong>TP reaches Maximum</strong> بالظبط لما <strong>MP = 0</strong>.",
+        "قاعدة الامتحان 2: <strong>MP intersects AP</strong> عند <strong>Maximum AP</strong>.",
+        "قاعدة الامتحان 3: المنطقة الاقتصادية الرشيدة للشركة هي <strong>Stage II فقط</strong>."
+      ],
+      mcq: {
+        q: "Quick Check: Total Product (TP) reaches its maximum point when:",
+        opts: ["A) AP is at its maximum", "B) MP is at its maximum", "C) MP equals zero (MP = 0)", "D) MP is negative"],
+        ans: 2,
+        fb: "الإجابة الصحيحة C: أول ما MP = 0 يكون TP وصل لأعلى قمة ليه (نهاية Stage II)."
+      }
+    },
+    ch6: {
+      story: "تخيل فتحت كافيه وإيجاره 10,000 جنيه في الشهر (<strong>TFC ثابت</strong> حتى لو ما بعتش ولا كوباية، يعني عند Q=0: TC = TFC!). لكن البن واللبن والأكواب دول <strong>TVC متغيرة</strong> بتزيد مع كل كوباية تبيعها. مجموع الاتنين هو <strong>TC = TFC + TVC</strong>.",
+      parts: [
+        {
+          h: "1. Total Costs (TFC, TVC, TC) & At Q = 0 Trick",
+          en: "<strong>TC = TFC + TVC</strong>. At <strong>Q = 0</strong>: TVC = 0, so <strong>TC = TFC</strong>! TFC stays constant at every output level.",
+          ar: "أهم خدعة في مسائل الجدول: بص على صف <strong>Q = 0</strong> — الرقم اللي تحت TC هو نفسه <strong>TFC</strong> لكل الجدول كله!",
+          ex: "مثال: لو عند Q=0 كان TC = 100، وعند Q=5 كان TC = 260 ← يبقى TFC = 100 و TVC = 260 − 100 = 160."
+        },
+        {
+          h: "2. Per-Unit Costs (AFC, AVC, ATC, MC)",
+          en: "<strong>AFC = TFC ÷ Q</strong> (always falls!) | <strong>AVC = TVC ÷ Q</strong> | <strong>ATC = TC ÷ Q = AFC + AVC</strong> | <strong>MC = ΔTC ÷ ΔQ = ΔTVC ÷ ΔQ</strong>.",
+          ar: "الـ AFC بيقل دايماً كل ما الإنتاج يزيد (عشان بنقسم رقم ثابت على Q أكبر)، وعشان كده المسافة الرأسية بين ATC و AVC بتصغر كل ما Q تزيد!",
+          ex: "ملاحظة مهمة: <strong>MC</strong> ما بتتأثرش بالـ TFC أبداً — بتيجي من تغير TVC أو TC فقط."
+        },
+        {
+          h: "3. MC Cuts ATC & AVC at Their Minimums",
+          en: "<strong>MC < ATC</strong> ⇒ ATC falls | <strong>MC > ATC</strong> ⇒ ATC rises | <strong>MC cuts BOTH AVC and ATC at their exact minimum points!</strong>",
+          ar: "منحنيات MC و AVC و ATC كلها شكلها U-shaped بسبب قانون تناقص الغلة. والـ MC عامل زي المغناطيس: بيقطع AVC و ATC عند أقل نقطة في كل واحد فيهم.",
+          ex: "تذكّر: Explicit Costs (فلوس بتدفعها فعلاً) + Implicit Costs (تكلفة الفرصة لمواردك) = Economic Cost."
+        }
+      ],
+      rules: [
+        "قاعدة الامتحان 1: <strong>At Q = 0 → TC = TFC</strong> و <strong>TVC = 0</strong>.",
+        "قاعدة الامتحان 2: المسافة الرأسية بين <strong>ATC</strong> و<strong>AVC</strong> تساوي <strong>AFC</strong> وتقل باستمرار مع زيادة Q.",
+        "قاعدة الامتحان 3: <strong>MC</strong> يقطع كل من <strong>AVC</strong> و<strong>ATC</strong> عند أقل نقطة (Minimum) لكل منهما."
+      ],
+      mcq: {
+        q: "Quick Check: If a firm produces 0 units and its Total Cost is $200, what is its Total Fixed Cost (TFC) when it produces 10 units?",
+        opts: ["A) $0", "B) $20", "C) $200", "D) $2,000"],
+        ans: 2,
+        fb: "الإجابة الصحيحة C ($200): عند Q = 0 يكون TC = TFC = $200، والـ TFC يفضل ثابت عند أي كمية إنتاج!"
+      }
+    }
+  };
+
+  function renderStudyModeGuideHtml(chId, chNum) {
+    const g = STUDY_MODE_GUIDES[chId];
+    if (!g) return "";
+    return `
+      <div class="sm-guide-card" id="smGuideCard">
+        <div class="sm-guide-head">
+          <div>
+            <span class="sm-guide-badge">✨ STUDY MODE GUIDE · CHAPTER ${chNum}</span>
+            <div class="sm-guide-title" dir="rtl" style="text-align:right;">الشرح التفاعلي الكامل بأسلوب Study Mode (مثال واقعي + قواعد الامتحان + اختبار فوري)</div>
+          </div>
+        </div>
+        <div class="sm-guide-body">
+          <div class="sm-story-box" dir="rtl">
+            <div class="sm-box-kicker">💡 افهم الفكرة بمثال من الواقع الأول</div>
+            <div class="sm-story-text">${g.story}</div>
+          </div>
+          <div class="sm-parts-grid">
+            ${g.parts.map((p) => `
+              <div class="sm-part-card">
+                <div class="sm-part-h" dir="ltr">${p.h}</div>
+                <div class="sm-part-en" dir="ltr">${p.en}</div>
+                <div class="sm-part-ar" dir="rtl">${p.ar}</div>
+                <div class="sm-part-ex" dir="auto">${p.ex}</div>
+              </div>
+            `).join("")}
+          </div>
+          <div class="sm-rules-box" dir="rtl">
+            <div class="sm-box-kicker">🎯 قواعد الامتحان الذهبية (احفظها زي اسمك)</div>
+            <ul class="sm-rules-list">
+              ${g.rules.map((r) => `<li>${r}</li>`).join("")}
+            </ul>
+          </div>
+          <div class="sm-mcq-box" data-sm-ans="${g.mcq.ans}" data-sm-fb="${escapeHtml(g.mcq.fb)}">
+            <div class="sm-mcq-q" dir="ltr">${g.mcq.q}</div>
+            <div class="sm-mcq-opts" dir="ltr">
+              ${g.mcq.opts.map((opt, idx) => `<button class="sm-mcq-opt" type="button" data-sm-opt="${idx}">${escapeHtml(opt)}</button>`).join("")}
+            </div>
+            <div class="sm-mcq-fb hidden" id="smMcqFb" dir="rtl"></div>
+          </div>
+        </div>
+      </div>`;
+  }
+
   function renderChapters() {
     const ch = DATA.chapters[state.chapterIdx];
     const isDone = !!state.completed[ch.id];
@@ -628,7 +878,7 @@
         <div id="chHeadStatus">${isDone ? `<span class="done-badge">✓ Completed</span>` : `<div class="sh-en">${ch.lectures}</div>`}</div>
       </div>
 
-      <div class="ch-body">${ch.bodyHtml}</div>
+      <div class="ch-body">${renderStudyModeGuideHtml(ch.id, ch.num)}${ch.bodyHtml}</div>
 
       <div class="self-check-card">
         <div class="sc-head">
@@ -649,6 +899,30 @@
         </div>
         ${mmOpened ? "" : `<div class="next-lock-note">🔒 Open Ch ${ch.num} Mind Map first to unlock ${hasNextCh ? `Chapter ${DATA.chapters[state.chapterIdx + 1].num}` : "Formulas & Traps"}<span class="ar-only" dir="rtl"> — افتح الخريطة الذهنية للشابتر أولاً لفتح الخطوة التالية</span></div>`}
       </div>`;
+
+    document.querySelectorAll("#smGuideCard [data-sm-opt]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const box = btn.closest(".sm-mcq-box");
+        if (!box) return;
+        const picked = Number(btn.dataset.smOpt);
+        const ans = Number(box.dataset.smAns);
+        const fb = box.dataset.smFb || "";
+        box.querySelectorAll("[data-sm-opt]").forEach((b) => {
+          b.disabled = true;
+          const bi = Number(b.dataset.smOpt);
+          if (bi === ans) b.classList.add("is-right");
+          else if (bi === picked) b.classList.add("is-wrong");
+        });
+        const fbEl = box.querySelector("#smMcqFb");
+        if (fbEl) {
+          fbEl.textContent = (picked === ans ? "✅ ممتاز! " : "❌ قريبة! ") + fb;
+          fbEl.classList.remove("hidden");
+        }
+        if (picked === ans) {
+          burstConfettiAtRect(btn.getBoundingClientRect(), { count: 24, spread: 80, speedMin: 3.5, speedMax: 8 });
+        }
+      });
+    });
 
     document.querySelectorAll("#chTabs .ch-tab").forEach((b) => {
       b.addEventListener("click", () => {
@@ -3332,9 +3606,36 @@
     });
   }
 
+  function cleanLatexToPlain(raw) {
+    let s = String(raw || "");
+    s = s.replace(/\\(?:text|mathrm|mathbf|textbf)\{([^{}]*)\}/g, "$1");
+    for (let k = 0; k < 2; k++) {
+      s = s.replace(/\\frac\{([^{}]+)\}\{([^{}]+)\}/g, "($1) ÷ ($2)");
+    }
+    s = s
+      .replace(/\\Delta\b/g, "Δ")
+      .replace(/\\times\b/g, "×")
+      .replace(/\\div\b/g, "÷")
+      .replace(/\\rightarrow\b|\\to\b/g, "→")
+      .replace(/\\Rightarrow\b/g, "⇒")
+      .replace(/\\leftarrow\b/g, "←")
+      .replace(/\\le\b|\\leq\b/g, "≤")
+      .replace(/\\ge\b|\\geq\b/g, "≥")
+      .replace(/\\neq\b/g, "≠")
+      .replace(/\\infty\b/g, "∞")
+      .replace(/\\approx\b/g, "≈")
+      .replace(/\\cdot\b/g, "·")
+      .replace(/_\{([^{}]+)\}/g, " ($1)")
+      .replace(/\^\{([^{}]+)\}/g, "^$1")
+      .replace(/\\\(|\\\)/g, "")
+      .replace(/\\\[|\\\]/g, "");
+    return s;
+  }
+
   function formatInlineMd(raw) {
-    return escapeHtml(raw || "")
+    return escapeHtml(cleanLatexToPlain(raw || ""))
       .replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>")
+      .replace(/(^|[^*])\*([^*\n]+)\*(?!\*)/g, "$1<em>$2</em>")
       .replace(/`([^`]+)`/g, "<code>$1</code>");
   }
 
@@ -3590,13 +3891,24 @@
   }
 
   function formatChatMessageHtml(text) {
-    const lines = String(text || "").replace(/\r\n/g, "\n").split("\n");
+    const normalized = String(text || "")
+      .replace(/\r\n/g, "\n")
+      .replace(/\\\[([\s\S]*?)\\\]/g, (_, inner) => `\n[[MATH:${cleanLatexToPlain(inner).replace(/\s+/g, " ").trim()}]]\n`);
+    const lines = normalized.split("\n");
     const out = [];
     let i = 0;
 
     while (i < lines.length) {
       const line = lines[i].trim();
-      if (!line || /^[-_*]{3,}$/.test(line)) {
+      if (!line || /^[-_*]{3,}$/.test(line) || line === "\\[" || line === "\\]") {
+        i++;
+        continue;
+      }
+
+      // Clean math formula box
+      const mMatch = line.match(/^\[\[MATH:([\s\S]+)\]\]$/);
+      if (mMatch) {
+        out.push(`<div class="ai-math-box">${escapeHtml(mMatch[1])}</div>`);
         i++;
         continue;
       }
@@ -3635,7 +3947,7 @@
       // Headings (### Title)
       const hMatch = line.match(/^#{1,4}\s+(.+)$/);
       if (hMatch) {
-        out.push(`<div class="ai-chat-h">${formatInlineMd(hMatch[1])}</div>`);
+        out.push(`<div class="ai-chat-h" dir="auto">${formatInlineMd(hMatch[1])}</div>`);
         i++;
         continue;
       }
@@ -3647,7 +3959,7 @@
           items.push(lines[i].trim().replace(/^[-*•]\s+/, ""));
           i++;
         }
-        out.push(`<ul class="ai-chat-ul">${items.map((it) => `<li>${formatInlineMd(it)}</li>`).join("")}</ul>`);
+        out.push(`<ul class="ai-chat-ul" dir="auto">${items.map((it) => `<li dir="auto">${formatInlineMd(it)}</li>`).join("")}</ul>`);
         continue;
       }
 
@@ -3658,16 +3970,16 @@
           items.push(lines[i].trim().replace(/^\d+[.)]\s+/, ""));
           i++;
         }
-        out.push(`<ol class="ai-chat-ol">${items.map((it) => `<li>${formatInlineMd(it)}</li>`).join("")}</ol>`);
+        out.push(`<ol class="ai-chat-ol" dir="auto">${items.map((it) => `<li dir="auto">${formatInlineMd(it)}</li>`).join("")}</ol>`);
         continue;
       }
 
       // Normal paragraph
-      out.push(`<p class="ai-chat-p">${formatInlineMd(line)}</p>`);
+      out.push(`<p class="ai-chat-p" dir="auto">${formatInlineMd(line)}</p>`);
       i++;
     }
 
-    return out.join("") || escapeHtml(text || "");
+    return out.join("") || escapeHtml(cleanLatexToPlain(text || ""));
   }
 
   const _chatScrollMap = (() => {
