@@ -838,7 +838,7 @@ table.cheat-table td.num-cell { color: var(--accent-light); font-weight: 700; ba
 .check-box {
   width: 18px; height: 18px; border-radius: 5px; border: 1.5px solid rgba(255,255,255,0.30);
   display: flex; align-items: center; justify-content: center; font-size: 12px; flex-shrink: 0;
-  color: transparent; transition: all 0.15s;
+  color: transparent; transition: background-color 150ms var(--ease-out), border-color 150ms var(--ease-out), color 150ms var(--ease-out);
 }
 .check-item.done .check-box { background: var(--sage); border-color: var(--sage); color: #0B1912; font-weight: 700; }
 .check-open-btn {
@@ -851,7 +851,7 @@ table.cheat-table td.num-cell { color: var(--accent-light); font-weight: 700; ba
 .mm-btn {
   background: #111111; border: 1px solid var(--border-strong); color: var(--text);
   border-radius: 8px; padding: 6px 11px; font-size: 12px; font-weight: 500; cursor: pointer;
-  transition: all 0.14s;
+  transition: background-color 140ms var(--ease-out), border-color 140ms var(--ease-out), color 140ms var(--ease-out), transform 120ms var(--ease-out);
 }
 .mm-btn:hover { border-color: var(--accent-border); color: var(--accent-light); }
 .mm-btn.primary { background: var(--accent-soft); border-color: var(--accent-border); color: var(--accent-light); font-weight: 700; }
@@ -1089,7 +1089,7 @@ table.cheat-table td.num-cell { color: var(--accent-light); font-weight: 700; ba
   display: flex; align-items: flex-start; gap: 9px; width: 100%; text-align: left;
   background: rgba(255,255,255,0.025); border: 1px solid var(--border); border-radius: 9px;
   padding: 9px 11px; color: var(--text); font-size: 13px; cursor: pointer;
-  transition: all 0.14s;
+  transition: background-color 140ms var(--ease-out), border-color 140ms var(--ease-out), color 140ms var(--ease-out), transform 120ms var(--ease-out);
 }
 .opt-btn:hover { background: rgba(255,255,255,0.055); border-color: var(--accent-border); }
 .opt-btn.selected-ok { background: var(--sage-soft); border-color: var(--sage-border); color: var(--text-strong); }
@@ -3681,4 +3681,76 @@ body.ai-resizing .ai-resize-handle::after {
 @media (max-width: 640px) {
   .sm-part-sec { padding: 14px 14px; }
   .sm-mcq-opts { grid-template-columns: 1fr; }
+}
+
+/* === DESIGN ENGINEERING & ANTI-SLOP POLISH (Emil Kowalski · Impeccable · No-Slop-UI) === */
+:root {
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
+  --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
+}
+
+/* Typographic balance & optical rhythm */
+h1, h2, h3, .sh-title, .sm-part-title, .ai-welcome-title, .card-title, .fsc-title {
+  text-wrap: balance;
+}
+p, .sm-en-p, .c-en, .ai-chat-p, .sm-ex-q, .sm-ex-a {
+  text-wrap: pretty;
+}
+
+/* Tabular figures prevent horizontal jitter on live timers, scores & counters */
+.prog-pct, .fsc-val, .fsc-sub, .q-num, .ai-quota-pill, .ai-tutor-fab-badge, .sm-part-pill, #mockTimer, .stat-big {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Native iOS drawer physics & origin-aware popover entrance */
+.ai-tutor-drawer {
+  transition: transform 280ms var(--ease-drawer), width 260ms var(--ease-drawer);
+}
+.ai-model-popover {
+  transform-origin: bottom right;
+  animation: aiPopoverIn 160ms var(--ease-out) both;
+}
+@keyframes aiPopoverIn {
+  from { opacity: 0; transform: translateY(4px) scale(0.95); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+/* Tactile press feedback across all interactive controls */
+.btn-primary, .btn-secondary, .ch-tab, .sm-mode-btn, .sm-mcq-opt, .opt-btn, .mm-btn, .ai-prompt-card, .ai-copy-btn {
+  transition: transform 110ms var(--ease-out), background-color 150ms ease, border-color 150ms ease, color 150ms ease;
+}
+.btn-primary:active:not(:disabled),
+.btn-secondary:active:not(:disabled),
+.ch-tab:active:not(:disabled),
+.sm-mode-btn:active:not(:disabled),
+.sm-mcq-opt:active:not(:disabled),
+.opt-btn:active:not(:disabled),
+.mm-btn:active:not(:disabled),
+.ai-prompt-card:active:not(:disabled),
+.ai-copy-btn:active:not(:disabled) {
+  transform: scale(0.97);
+}
+
+/* Gate hover effects to fine-pointer devices so touchscreens never stick */
+@media (hover: none) and (pointer: coarse) {
+  .btn-primary:hover, .btn-secondary:hover, .ch-tab:hover, .opt-btn:hover, .sm-mcq-opt:hover, .ai-prompt-card:hover {
+    transform: none;
+  }
+}
+
+/* Crisp accessible keyboard focus rings (invisible on mouse click) */
+:is(button, a, input, textarea, select, [tabindex]):focus-visible {
+  outline: 2px solid rgba(96, 165, 250, 0.78);
+  outline-offset: 2px;
+}
+
+/* Respect OS reduced-motion preference globally */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
 }
