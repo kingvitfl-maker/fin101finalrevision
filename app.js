@@ -3446,6 +3446,92 @@
           _scrollSaveTimer = setTimeout(saveChatScrollMap, 120);
         }
       }, { passive: true });
+
+      // Delegated interactive handler for ChatGPT Study-Mode Quiz Widgets
+      msgsElInit.addEventListener("click", (e) => {
+        const pickBtn = e.target.closest("[data-aq-pick]");
+        if (pickBtn) {
+          const widget = pickBtn.closest(".ai-quiz-widget");
+          if (!widget || widget.dataset.aqSubmitted === "1") return;
+          const [qi, oi] = String(pickBtn.dataset.aqPick || "").split(":");
+          const qEl = widget.querySelector(`[data-aq-q="${qi}"]`);
+          if (!qEl) return;
+          qEl.querySelectorAll("[data-aq-pick]").forEach((b) => b.classList.remove("is-picked"));
+          pickBtn.classList.add("is-picked");
+          qEl.dataset.aqChosen = oi;
+          const total = Number(widget.dataset.aqTotal) || 1;
+          const answered = widget.querySelectorAll("[data-aq-q][data-aq-chosen]").length;
+          const cntEl = widget.querySelector("[data-aq-count]");
+          const barEl = widget.querySelector("[data-aq-bar]");
+          if (cntEl) cntEl.textContent = `${answered}/${total} answered`;
+          if (barEl) barEl.style.width = `${Math.round((answered / total) * 100)}%`;
+          return;
+        }
+        const submitBtn = e.target.closest("[data-aq-submit]");
+        if (submitBtn) {
+          const widget = submitBtn.closest(".ai-quiz-widget");
+          if (!widget) return;
+          let key = [];
+          try { key = JSON.parse(widget.dataset.aqKey || "[]"); } catch { key = []; }
+          if (!key.length) return;
+          widget.dataset.aqSubmitted = "1";
+          let ok = 0;
+          key.forEach((item, qi) => {
+            const qEl = widget.querySelector(`[data-aq-q="${qi}"]`);
+            if (!qEl) return;
+            const chosen = qEl.dataset.aqChosen !== undefined ? Number(qEl.dataset.aqChosen) : -1;
+            const ans = Number(item.ans) || 0;
+            if (chosen === ans) ok++;
+            qEl.querySelectorAll("[data-aq-pick]").forEach((b) => {
+              b.disabled = true;
+              const bi = Number(String(b.dataset.aqPick || "").split(":")[1]);
+              b.classList.remove("is-picked");
+              if (bi === ans) b.classList.add("is-right");
+              else if (bi === chosen) b.classList.add("is-wrong");
+            });
+            const expEl = qEl.querySelector(`[data-aq-exp="${qi}"]`);
+            if (expEl && item.exp) {
+              expEl.textContent = (chosen === ans ? "✓ " : "✗ ") + item.exp;
+              expEl.classList.remove("hidden");
+            }
+          });
+          const pct = Math.round((ok / key.length) * 100);
+          const scEl = widget.querySelector("[data-aq-score]");
+          if (scEl) {
+            scEl.textContent = `Score: ${ok} / ${key.length} (${pct}%)`;
+            scEl.style.color = pct >= 75 ? "#6EE7B7" : pct >= 50 ? "#FDE68A" : "#FDA4AF";
+            scEl.classList.remove("hidden");
+          }
+          submitBtn.classList.add("hidden");
+          widget.querySelector("[data-aq-retry]")?.classList.remove("hidden");
+          if (pct >= 75) {
+            burstConfettiAtRect(submitBtn.getBoundingClientRect(), { count: 32, spread: 95, speedMin: 4, speedMax: 9 });
+          }
+          return;
+        }
+        const retryBtn = e.target.closest("[data-aq-retry]");
+        if (retryBtn) {
+          const widget = retryBtn.closest(".ai-quiz-widget");
+          if (!widget) return;
+          delete widget.dataset.aqSubmitted;
+          widget.querySelectorAll("[data-aq-q]").forEach((qEl) => {
+            delete qEl.dataset.aqChosen;
+            qEl.querySelectorAll("[data-aq-pick]").forEach((b) => {
+              b.disabled = false;
+              b.classList.remove("is-picked", "is-right", "is-wrong");
+            });
+            qEl.querySelectorAll("[data-aq-exp]").forEach((el) => el.classList.add("hidden"));
+          });
+          const total = Number(widget.dataset.aqTotal) || 1;
+          const cntEl = widget.querySelector("[data-aq-count]");
+          const barEl = widget.querySelector("[data-aq-bar]");
+          if (cntEl) cntEl.textContent = `0/${total} answered`;
+          if (barEl) barEl.style.width = "0%";
+          widget.querySelector("[data-aq-score]")?.classList.add("hidden");
+          retryBtn.classList.add("hidden");
+          widget.querySelector("[data-aq-submit]")?.classList.remove("hidden");
+        }
+      });
     }
     window.addEventListener("pagehide", () => {
       if (msgsElInit && aiChatOpen && msgsElInit.dataset.activeKey) {
@@ -3739,9 +3825,64 @@
     return "";
   }
 
+  function renderInteractiveChatQuiz(jsonStr) {
+    let data = null;
+    try {
+      const cleaned = String(jsonStr || "").replace(/```json\s*/gi, "").replace(/```\s*/g, "").trim();
+      data = JSON.parse(cleaned);
+    } catch {
+      return "";
+    }
+    if (!data || !Array.isArray(data.questions) || !data.questions.length) return "";
+    const qs = data.questions.filter((q) => q && q.q && Array.isArray(q.opts) && q.opts.length >= 2);
+    if (!qs.length) return "";
+    const title = String(data.title || "FIN101 Practice Test");
+    const total = qs.length;
+    const encoded = escapeHtml(JSON.stringify(qs.map((q) => ({ ans: Number(q.ans) || 0, exp: String(q.exp || "") }))));
+    return `
+      <div class="ai-quiz-widget" dir="ltr" data-aq-total="${total}" data-aq-key="${encoded}">
+        <div class="ai-qw-top">
+          <span class="ai-qw-pill" data-aq-count>0/${total} answered</span>
+          <div class="ai-qw-meta">
+            <span class="ai-qw-badge">${escapeHtml(title)}</span>
+            <span class="ai-qw-sub">${total} Multiple Choice Questions</span>
+          </div>
+        </div>
+        <div class="ai-qw-prog"><div class="ai-qw-prog-fill" data-aq-bar style="width:0%;"></div></div>
+        <div class="ai-qw-list">
+          ${qs.map((q, qi) => `
+            <div class="ai-qw-q" data-aq-q="${qi}">
+              <div class="ai-qw-qtxt"><strong>Q${qi + 1}.</strong> ${escapeHtml(String(q.q).replace(/^Q\d+[.:)]\s*/i, ""))}</div>
+              <div class="ai-qw-opts">
+                ${q.opts.map((opt, oi) => `
+                  <button class="ai-qw-opt" type="button" data-aq-pick="${qi}:${oi}">
+                    <span class="ai-qw-radio" aria-hidden="true"></span>
+                    <span class="ai-qw-opt-txt">${escapeHtml(String(opt))}</span>
+                  </button>`).join("")}
+              </div>
+              <div class="ai-qw-exp hidden" data-aq-exp="${qi}"></div>
+            </div>`).join("")}
+        </div>
+        <div class="ai-qw-foot">
+          <div class="ai-qw-score hidden" data-aq-score></div>
+          <div class="ai-qw-btns">
+            <button class="ai-qw-submit" type="button" data-aq-submit>Submit Test</button>
+            <button class="ai-qw-retry hidden" type="button" data-aq-retry>Retry</button>
+          </div>
+        </div>
+      </div>`;
+  }
+
   function formatChatMessageHtml(text) {
-    const normalized = String(text || "")
+    const quizBlocks = [];
+    const withQuizPlaceholders = String(text || "")
       .replace(/\r\n/g, "\n")
+      .replace(/\[\[QUIZ\]\]([\s\S]*?)\[\[\/QUIZ\]\]/gi, (_, inner) => {
+        const idx = quizBlocks.length;
+        quizBlocks.push(inner);
+        return `\n[[QUIZ_SLOT:${idx}]]\n`;
+      });
+    const normalized = withQuizPlaceholders
       .replace(/\\\[([\s\S]*?)\\\]/g, (_, inner) => `\n[[MATH:${cleanLatexToPlain(inner).replace(/\s+/g, " ").trim()}]]\n`);
     const lines = normalized.split("\n");
     const out = [];
@@ -3750,6 +3891,20 @@
     while (i < lines.length) {
       const line = lines[i].trim();
       if (!line || /^[-_*]{3,}$/.test(line) || line === "\\[" || line === "\\]") {
+        i++;
+        continue;
+      }
+
+      // Interactive ChatGPT Study Mode Quiz Widget
+      const qzMatch = line.match(/^\[\[QUIZ_SLOT:(\d+)\]\]$/);
+      if (qzMatch) {
+        const card = renderInteractiveChatQuiz(quizBlocks[Number(qzMatch[1])]);
+        if (card) out.push(card);
+        i++;
+        continue;
+      }
+      if (line === "[[QUIZ_LOADING]]") {
+        out.push(`<div class="ai-qw-loading" dir="ltr"><span class="ai-typing"><span></span><span></span><span></span></span><span>Building interactive English quiz...</span></div>`);
         i++;
         continue;
       }
@@ -3770,6 +3925,8 @@
         i++;
         continue;
       }
+
+      const lineDir = /[\u0600-\u06FF]/.test(line) ? "rtl" : "ltr";
 
       // Parse Markdown pipe table cleanly if an LLM ever outputs one
       if (line.startsWith("|") && line.includes("|")) {
@@ -3796,7 +3953,7 @@
       // Headings (### Title)
       const hMatch = line.match(/^#{1,4}\s+(.+)$/);
       if (hMatch) {
-        out.push(`<div class="ai-chat-h" dir="auto">${formatInlineMd(hMatch[1])}</div>`);
+        out.push(`<div class="ai-chat-h" dir="${lineDir}">${formatInlineMd(hMatch[1])}</div>`);
         i++;
         continue;
       }
@@ -3808,7 +3965,7 @@
           items.push(lines[i].trim().replace(/^[-*•]\s+/, ""));
           i++;
         }
-        out.push(`<ul class="ai-chat-ul" dir="auto">${items.map((it) => `<li dir="auto">${formatInlineMd(it)}</li>`).join("")}</ul>`);
+        out.push(`<ul class="ai-chat-ul" dir="${lineDir}">${items.map((it) => `<li dir="${/[\u0600-\u06FF]/.test(it) ? "rtl" : "ltr"}">${formatInlineMd(it)}</li>`).join("")}</ul>`);
         continue;
       }
 
@@ -3819,12 +3976,12 @@
           items.push(lines[i].trim().replace(/^\d+[.)]\s+/, ""));
           i++;
         }
-        out.push(`<ol class="ai-chat-ol" dir="auto">${items.map((it) => `<li dir="auto">${formatInlineMd(it)}</li>`).join("")}</ol>`);
+        out.push(`<ol class="ai-chat-ol" dir="${lineDir}">${items.map((it) => `<li dir="${/[\u0600-\u06FF]/.test(it) ? "rtl" : "ltr"}">${formatInlineMd(it)}</li>`).join("")}</ol>`);
         continue;
       }
 
       // Normal paragraph
-      out.push(`<p class="ai-chat-p" dir="auto">${formatInlineMd(line)}</p>`);
+      out.push(`<p class="ai-chat-p" dir="${lineDir}">${formatInlineMd(line)}</p>`);
       i++;
     }
 
@@ -4318,7 +4475,10 @@
                 built += tokens[idx];
               }
               const done = idx >= tokens.length;
-              const safeBuilt = done ? built : built.replace(/\[\[GRAPH:[^\]]*$/i, "");
+              let safeBuilt = done ? built : built.replace(/\[\[GRAPH:[^\]]*$/i, "");
+              if (!done && /\[\[QUIZ\]\][\s\S]*$/i.test(safeBuilt) && !/\[\[\/QUIZ\]\]/i.test(safeBuilt)) {
+                safeBuilt = safeBuilt.replace(/\[\[QUIZ\]\][\s\S]*$/i, "\n[[QUIZ_LOADING]]\n");
+              }
               msgBody.innerHTML = formatChatMessageHtml(safeBuilt) + (done ? "" : `<span class="ai-stream-cursor" aria-hidden="true"></span>`);
               if (nearBottom) {
                 msgsEl.scrollTop = msgsEl.scrollHeight;

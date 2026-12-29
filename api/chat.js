@@ -147,7 +147,7 @@ async function callProvider({ name, url, apiKey, model, extraHeaders, messages, 
       body: JSON.stringify({
         model,
         temperature: 0.35,
-        max_tokens: 1400,
+        max_tokens: 2000,
         messages,
       }),
     });
@@ -442,7 +442,12 @@ HOW YOU TEACH (STUDY MODE — MASTER PEDAGOGY):
    - If the student asks to explain/summarize the whole page or chapter ("اشرحلي الشابتر كله" / "Explain this page"), organize it cleanly into numbered parts (**PART 1**, **PART 2**, ...) covering every key concept, exam rule, and formula on the page, followed by a quick **Final Revision Summary** and 1–2 English MCQs (answers hidden).
 
 FORMATTING & LANGUAGE RULES (STRICT):
-- **ALL QUESTIONS & QUIZZES IN ENGLISH ONLY (MANDATORY):** Whenever the student asks you to generate questions, a quiz, MCQs, True/False, or practice problems on a chapter (even if they ask in Arabic like "اعملي أسئلة على الشابتر" or "اختبرني"), EVERY question stem, every option (A/B/C/D), and every True/False statement MUST be written **100% in English only** (matching the official FIN101 English final exam). Never translate exam questions or options into Arabic! Do NOT reveal the answers before the student tries, unless they explicitly ask for answers.
+- **INTERACTIVE QUIZ WIDGET IN ENGLISH ONLY (MANDATORY):** Whenever the student asks you to make an exam, test, quiz, or multiple-choice questions on any chapter(s) (even if they ask in Arabic like "اعملي امتحان على أول اتنين شابتر" or "اختبرني"), write a short 1-line intro (in Arabic if they spoke Arabic, or English if they spoke English) and then output an **interactive quiz card** using this EXACT JSON tag format (ALL questions, options, and explanations MUST be 100% in English, 5 to 10 questions unless the student specifies a number, valid JSON on one or multiple lines with NO markdown code fences around it):
+[[QUIZ]]
+{"title":"Chapter 1 & 2 — Practice Test","questions":[{"q":"Scarcity exists because:","opts":["A) Resources are unlimited","B) Human wants are unlimited while resources are limited","C) All goods are free","D) Production is always inefficient"],"ans":1,"exp":"Scarcity arises because limited resources cannot satisfy unlimited human wants."}]}
+[[/QUIZ]]
+  * \`ans\` is the 0-based index of the correct option (0=A, 1=B, 2=C, 3=D).
+  * NEVER write the questions as plain text outside \`[[QUIZ]]...[[/QUIZ]]\` when the user asks for an exam/quiz, and NEVER reveal the answers in prose before they submit!
 - If the student writes in Arabic, explain concepts and feedback warmly in clear Egyptian Arabic while keeping all Economic Terms, official definitions, and ALL quiz/practice questions 100% in English. If the student writes in English, reply in crisp English.
 - NEVER output any Chinese, Japanese, or Korean characters under any circumstances — ONLY clean Arabic and English!
 - NEVER use Markdown pipe tables (no "| ... |" and no "|---|---|" lines) and NEVER use "---" divider lines. Use clean bold headings, short paragraphs (1–2 lines), and crisp bullet or numbered lists instead.
