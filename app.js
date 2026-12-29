@@ -3338,6 +3338,257 @@
       .replace(/`([^`]+)`/g, "<code>$1</code>");
   }
 
+  function renderChatVisualGraph(graphId) {
+    const id = String(graphId || "").toLowerCase();
+    const wrap = (title, sub, svg) => `
+      <div class="ai-chat-visual-card" dir="ltr">
+        <div class="ai-vis-head">
+          <span class="ai-vis-title">${title}</span>
+          <span class="ai-vis-sub">${sub}</span>
+        </div>
+        <div class="ai-vis-body">${svg}</div>
+      </div>`;
+
+    if (id === "scarcity_chain") {
+      return wrap(
+        "Economic Problem & 4 Factors of Production",
+        "Ch 01 · Scarcity Chain & Factor Incomes",
+        `<svg viewBox="0 0 420 195" fill="none" xmlns="http://www.w3.org/2000/svg">
+          <rect x="8" y="14" width="88" height="38" rx="10" fill="rgba(59,130,246,0.16)" stroke="#60A5FA" stroke-width="1.3"/>
+          <text x="52" y="31" text-anchor="middle" fill="#E2E8F0" font-size="9.5" font-weight="700">Limited</text>
+          <text x="52" y="43" text-anchor="middle" fill="#93C5FD" font-size="9">Resources</text>
+          <path d="M99 33 H114" stroke="#64748B" stroke-width="1.6" stroke-linecap="round"/><path d="M111 29 L116 33 L111 37" stroke="#64748B" stroke-width="1.5" fill="none"/>
+          <rect x="118" y="14" width="82" height="38" rx="10" fill="rgba(244,63,94,0.16)" stroke="#FB7185" stroke-width="1.3"/>
+          <text x="159" y="31" text-anchor="middle" fill="#FFE4E6" font-size="10" font-weight="700">Scarcity</text>
+          <text x="159" y="43" text-anchor="middle" fill="#FDA4AF" font-size="8.5">الندرة</text>
+          <path d="M203 33 H218" stroke="#64748B" stroke-width="1.6" stroke-linecap="round"/><path d="M215 29 L220 33 L215 37" stroke="#64748B" stroke-width="1.5" fill="none"/>
+          <rect x="222" y="14" width="76" height="38" rx="10" fill="rgba(245,158,11,0.16)" stroke="#FBBF24" stroke-width="1.3"/>
+          <text x="260" y="31" text-anchor="middle" fill="#FEF3C7" font-size="10" font-weight="700">Choice</text>
+          <text x="260" y="43" text-anchor="middle" fill="#FDE68A" font-size="8.5">الاختيار</text>
+          <path d="M301 33 H316" stroke="#64748B" stroke-width="1.6" stroke-linecap="round"/><path d="M313 29 L318 33 L313 37" stroke="#64748B" stroke-width="1.5" fill="none"/>
+          <rect x="320" y="14" width="92" height="38" rx="10" fill="rgba(16,185,129,0.16)" stroke="#34D399" stroke-width="1.3"/>
+          <text x="366" y="31" text-anchor="middle" fill="#D1FAE5" font-size="9.2" font-weight="700">Opportunity</text>
+          <text x="366" y="43" text-anchor="middle" fill="#6EE7B7" font-size="9">Cost</text>
+          <text x="210" y="76" text-anchor="middle" fill="#94A3B8" font-size="9.5" font-weight="600">4 FACTORS OF PRODUCTION → FACTOR INCOMES</text>
+          <rect x="10" y="88" width="94" height="92" rx="11" fill="rgba(255,255,255,0.04)" stroke="rgba(255,255,255,0.12)"/>
+          <text x="57" y="111" text-anchor="middle" fill="#34D399" font-size="11" font-weight="700">Land</text>
+          <text x="57" y="126" text-anchor="middle" fill="#94A3B8" font-size="8.5">Natural gifts</text>
+          <rect x="28" y="142" width="58" height="22" rx="7" fill="rgba(52,211,153,0.16)"/>
+          <text x="57" y="156" text-anchor="middle" fill="#6EE7B7" font-size="9.5" font-weight="700">Rent</text>
+          <rect x="112" y="88" width="94" height="92" rx="11" fill="rgba(255,255,255,0.04)" stroke="rgba(255,255,255,0.12)"/>
+          <text x="159" y="111" text-anchor="middle" fill="#60A5FA" font-size="11" font-weight="700">Labour</text>
+          <text x="159" y="126" text-anchor="middle" fill="#94A3B8" font-size="8.5">Human effort</text>
+          <rect x="130" y="142" width="58" height="22" rx="7" fill="rgba(96,165,250,0.16)"/>
+          <text x="159" y="156" text-anchor="middle" fill="#93C5FD" font-size="9.5" font-weight="700">Wages</text>
+          <rect x="214" y="88" width="94" height="92" rx="11" fill="rgba(255,255,255,0.04)" stroke="rgba(255,255,255,0.12)"/>
+          <text x="261" y="111" text-anchor="middle" fill="#FBBF24" font-size="11" font-weight="700">Capital</text>
+          <text x="261" y="126" text-anchor="middle" fill="#94A3B8" font-size="8.5">Tools &amp; machines</text>
+          <rect x="232" y="142" width="58" height="22" rx="7" fill="rgba(251,191,36,0.16)"/>
+          <text x="261" y="156" text-anchor="middle" fill="#FDE68A" font-size="9.5" font-weight="700">Interest</text>
+          <rect x="316" y="88" width="94" height="92" rx="11" fill="rgba(255,255,255,0.04)" stroke="rgba(255,255,255,0.12)"/>
+          <text x="363" y="111" text-anchor="middle" fill="#C084FC" font-size="10" font-weight="700">Entrepreneur</text>
+          <text x="363" y="126" text-anchor="middle" fill="#94A3B8" font-size="8.5">Risk &amp; innovation</text>
+          <rect x="334" y="142" width="58" height="22" rx="7" fill="rgba(192,132,252,0.16)"/>
+          <text x="363" y="156" text-anchor="middle" fill="#E9D5FF" font-size="9.5" font-weight="700">Profit</text>
+        </svg>`
+      );
+    }
+
+    if (id === "ppc_points") {
+      return wrap(
+        "Production Possibility Curve (PPC / PPF)",
+        "Bowed-out = Increasing Opportunity Cost",
+        `<svg viewBox="0 0 380 205" fill="none" xmlns="http://www.w3.org/2000/svg">
+          <line x1="48" y1="22" x2="48" y2="176" stroke="#64748B" stroke-width="1.6"/>
+          <line x1="48" y1="176" x2="345" y2="176" stroke="#64748B" stroke-width="1.6"/>
+          <text x="48" y="14" text-anchor="middle" fill="#94A3B8" font-size="10" font-weight="600">Machines (Y)</text>
+          <text x="322" y="193" text-anchor="middle" fill="#94A3B8" font-size="10" font-weight="600">Food (X)</text>
+          <path d="M48 40 Q 210 44, 260 176" stroke="#60A5FA" stroke-width="2.8" fill="none"/>
+          <circle cx="152" cy="64" r="5" fill="#34D399"/><text x="162" y="61" fill="#6EE7B7" font-size="9.5" font-weight="700">B (On PPC: Efficient)</text>
+          <circle cx="215" cy="112" r="5" fill="#34D399"/><text x="225" y="114" fill="#6EE7B7" font-size="9.5" font-weight="700">C (Efficient)</text>
+          <circle cx="122" cy="132" r="5" fill="#FBBF24"/><text x="131" y="136" fill="#FDE68A" font-size="9.5" font-weight="700">M (Inside: Inefficient)</text>
+          <circle cx="272" cy="62" r="5" fill="#FB7185"/><text x="281" y="59" fill="#FDA4AF" font-size="9.5" font-weight="700">N (Outside:</text>
+          <text x="281" y="71" fill="#FDA4AF" font-size="9">Unattainable)</text>
+        </svg>`
+      );
+    }
+
+    if (id === "ppc_growth") {
+      return wrap(
+        "Economic Growth & PPC Shifts",
+        "More Resources / Better Tech → Outward Shift",
+        `<svg viewBox="0 0 380 205" fill="none" xmlns="http://www.w3.org/2000/svg">
+          <line x1="46" y1="22" x2="46" y2="176" stroke="#64748B" stroke-width="1.6"/>
+          <line x1="46" y1="176" x2="345" y2="176" stroke="#64748B" stroke-width="1.6"/>
+          <text x="46" y="14" text-anchor="middle" fill="#94A3B8" font-size="10" font-weight="600">Good Y</text>
+          <text x="328" y="193" text-anchor="middle" fill="#94A3B8" font-size="10" font-weight="600">Good X</text>
+          <path d="M46 68 Q 165 72, 206 176" stroke="#60A5FA" stroke-width="2.4" fill="none"/>
+          <text x="180" y="168" fill="#93C5FD" font-size="9.5" font-weight="700">PPC₁</text>
+          <path d="M46 34 Q 225 40, 286 176" stroke="#34D399" stroke-width="2.8" stroke-dasharray="5 3" fill="none"/>
+          <text x="292" y="166" fill="#6EE7B7" font-size="9.5" font-weight="700">PPC₂ (Growth)</text>
+          <path d="M46 105 Q 118 108, 146 176" stroke="#FB7185" stroke-width="2" stroke-dasharray="4 3" fill="none"/>
+          <text x="72" y="155" fill="#FDA4AF" font-size="8.8" font-weight="600">Inward (Loss)</text>
+          <path d="M168 95 L212 72" stroke="#34D399" stroke-width="2.2" stroke-linecap="round"/>
+          <path d="M204 70 L214 71 L209 80" stroke="#34D399" stroke-width="2" fill="none"/>
+        </svg>`
+      );
+    }
+
+    if (id === "demand_shift") {
+      return wrap(
+        "Demand: Movement Along vs. Shift",
+        "Price → Movement Along · Non-Price → Shift Right/Left",
+        `<svg viewBox="0 0 380 200" fill="none" xmlns="http://www.w3.org/2000/svg">
+          <line x1="46" y1="20" x2="46" y2="172" stroke="#64748B" stroke-width="1.6"/>
+          <line x1="46" y1="172" x2="345" y2="172" stroke="#64748B" stroke-width="1.6"/>
+          <text x="36" y="28" fill="#94A3B8" font-size="10" font-weight="700">P</text>
+          <text x="336" y="188" fill="#94A3B8" font-size="10" font-weight="700">Q</text>
+          <line x1="120" y1="36" x2="236" y2="156" stroke="#60A5FA" stroke-width="2.6"/>
+          <text x="240" y="160" fill="#93C5FD" font-size="10" font-weight="700">D₁</text>
+          <line x1="178" y1="36" x2="294" y2="156" stroke="#34D399" stroke-width="2.6" stroke-dasharray="5 3"/>
+          <text x="298" y="160" fill="#6EE7B7" font-size="10" font-weight="700">D₂ (Increase)</text>
+          <line x1="68" y1="36" x2="180" y2="156" stroke="#FB7185" stroke-width="2.2" stroke-dasharray="4 3"/>
+          <text x="64" y="31" fill="#FDA4AF" font-size="9.5" font-weight="700">D₃ (Decrease)</text>
+          <path d="M162 78 H212" stroke="#34D399" stroke-width="2" stroke-linecap="round"/><path d="M206 74 L214 78 L206 82" stroke="#34D399" stroke-width="1.8" fill="none"/>
+          <path d="M150 96 H108" stroke="#FB7185" stroke-width="2" stroke-linecap="round"/><path d="M114 92 L106 96 L114 100" stroke="#FB7185" stroke-width="1.8" fill="none"/>
+        </svg>`
+      );
+    }
+
+    if (id === "supply_shift") {
+      return wrap(
+        "Supply: Movement Along vs. Shift",
+        "Lower Input Cost / Better Tech → Shift Right (S₂)",
+        `<svg viewBox="0 0 380 200" fill="none" xmlns="http://www.w3.org/2000/svg">
+          <line x1="46" y1="20" x2="46" y2="172" stroke="#64748B" stroke-width="1.6"/>
+          <line x1="46" y1="172" x2="345" y2="172" stroke="#64748B" stroke-width="1.6"/>
+          <text x="36" y="28" fill="#94A3B8" font-size="10" font-weight="700">P</text>
+          <text x="336" y="188" fill="#94A3B8" font-size="10" font-weight="700">Q</text>
+          <line x1="116" y1="156" x2="240" y2="36" stroke="#60A5FA" stroke-width="2.6"/>
+          <text x="244" y="38" fill="#93C5FD" font-size="10" font-weight="700">S₁</text>
+          <line x1="174" y1="156" x2="298" y2="36" stroke="#34D399" stroke-width="2.6" stroke-dasharray="5 3"/>
+          <text x="302" y="38" fill="#6EE7B7" font-size="10" font-weight="700">S₂ (Increase)</text>
+          <line x1="66" y1="156" x2="188" y2="36" stroke="#FB7185" stroke-width="2.2" stroke-dasharray="4 3"/>
+          <text x="164" y="29" fill="#FDA4AF" font-size="9.5" font-weight="700">S₃ (Decrease)</text>
+          <path d="M180 96 H228" stroke="#34D399" stroke-width="2" stroke-linecap="round"/><path d="M222 92 L230 96 L222 100" stroke="#34D399" stroke-width="1.8" fill="none"/>
+          <path d="M168 78 H126" stroke="#FB7185" stroke-width="2" stroke-linecap="round"/><path d="M132 74 L124 78 L132 82" stroke="#FB7185" stroke-width="1.8" fill="none"/>
+        </svg>`
+      );
+    }
+
+    if (id === "equilibrium") {
+      return wrap(
+        "Market Equilibrium, Surplus & Shortage",
+        "Qd = Qs at E(P*, Q*)",
+        `<svg viewBox="0 0 380 205" fill="none" xmlns="http://www.w3.org/2000/svg">
+          <line x1="48" y1="20" x2="48" y2="176" stroke="#64748B" stroke-width="1.6"/>
+          <line x1="48" y1="176" x2="345" y2="176" stroke="#64748B" stroke-width="1.6"/>
+          <text x="38" y="28" fill="#94A3B8" font-size="10" font-weight="700">P</text>
+          <text x="336" y="191" fill="#94A3B8" font-size="10" font-weight="700">Q</text>
+          <line x1="88" y1="34" x2="292" y2="164" stroke="#60A5FA" stroke-width="2.6"/>
+          <text x="298" y="166" fill="#93C5FD" font-size="10" font-weight="700">D</text>
+          <line x1="88" y1="164" x2="292" y2="34" stroke="#34D399" stroke-width="2.6"/>
+          <text x="298" y="38" fill="#6EE7B7" font-size="10" font-weight="700">S</text>
+          <line x1="48" y1="99" x2="190" y2="99" stroke="#FBBF24" stroke-width="1.4" stroke-dasharray="4 3"/>
+          <line x1="190" y1="99" x2="190" y2="176" stroke="#FBBF24" stroke-width="1.4" stroke-dasharray="4 3"/>
+          <circle cx="190" cy="99" r="5.5" fill="#FBBF24"/>
+          <text x="30" y="103" fill="#FDE68A" font-size="10" font-weight="700">P*</text>
+          <text x="190" y="191" text-anchor="middle" fill="#FDE68A" font-size="10" font-weight="700">Q*</text>
+          <text x="204" y="102" fill="#FDE68A" font-size="9.5" font-weight="700">E (Qd = Qs)</text>
+          <line x1="126" y1="58" x2="254" y2="58" stroke="#FB7185" stroke-width="1.8"/>
+          <text x="190" y="51" text-anchor="middle" fill="#FDA4AF" font-size="9.2" font-weight="700">SURPLUS (Qs &gt; Qd) → P ↓</text>
+          <line x1="126" y1="140" x2="254" y2="140" stroke="#C084FC" stroke-width="1.8"/>
+          <text x="190" y="155" text-anchor="middle" fill="#E9D5FF" font-size="9.2" font-weight="700">SHORTAGE (Qd &gt; Qs) → P ↑</text>
+        </svg>`
+      );
+    }
+
+    if (id === "price_controls") {
+      return wrap(
+        "Binding Price Ceiling vs. Price Floor",
+        "Ceiling below P* → Shortage · Floor above P* → Surplus",
+        `<svg viewBox="0 0 380 205" fill="none" xmlns="http://www.w3.org/2000/svg">
+          <line x1="48" y1="20" x2="48" y2="176" stroke="#64748B" stroke-width="1.6"/>
+          <line x1="48" y1="176" x2="345" y2="176" stroke="#64748B" stroke-width="1.6"/>
+          <line x1="88" y1="34" x2="292" y2="164" stroke="#60A5FA" stroke-width="2.3"/>
+          <line x1="88" y1="164" x2="292" y2="34" stroke="#34D399" stroke-width="2.3"/>
+          <circle cx="190" cy="99" r="4.5" fill="#94A3B8"/><text x="200" y="102" fill="#CBD5E1" font-size="9">E (P*)</text>
+          <line x1="48" y1="60" x2="310" y2="60" stroke="#FBBF24" stroke-width="2.2" stroke-dasharray="6 3"/>
+          <text x="255" y="53" fill="#FDE68A" font-size="9.5" font-weight="700">Price Floor → SURPLUS</text>
+          <line x1="48" y1="138" x2="310" y2="138" stroke="#FB7185" stroke-width="2.2" stroke-dasharray="6 3"/>
+          <text x="250" y="152" fill="#FDA4AF" font-size="9.5" font-weight="700">Price Ceiling → SHORTAGE</text>
+        </svg>`
+      );
+    }
+
+    if (id === "elasticity") {
+      return wrap(
+        "Elastic vs. Inelastic Demand & Total Revenue",
+        "Flat = Elastic (|PED| > 1) · Steep = Inelastic (|PED| < 1)",
+        `<svg viewBox="0 0 380 195" fill="none" xmlns="http://www.w3.org/2000/svg">
+          <line x1="34" y1="20" x2="34" y2="155" stroke="#64748B" stroke-width="1.5"/>
+          <line x1="34" y1="155" x2="176" y2="155" stroke="#64748B" stroke-width="1.5"/>
+          <line x1="48" y1="62" x2="164" y2="108" stroke="#34D399" stroke-width="2.8"/>
+          <text x="105" y="38" text-anchor="middle" fill="#6EE7B7" font-size="10" font-weight="700">Elastic (|PED| &gt; 1)</text>
+          <text x="105" y="176" text-anchor="middle" fill="#94A3B8" font-size="9">Flat · P ↑ ⇒ TR ↓</text>
+          <line x1="212" y1="20" x2="212" y2="155" stroke="#64748B" stroke-width="1.5"/>
+          <line x1="212" y1="155" x2="356" y2="155" stroke="#64748B" stroke-width="1.5"/>
+          <line x1="256" y1="36" x2="292" y2="144" stroke="#FB7185" stroke-width="2.8"/>
+          <text x="284" y="38" text-anchor="middle" fill="#FDA4AF" font-size="10" font-weight="700">Inelastic (|PED| &lt; 1)</text>
+          <text x="284" y="176" text-anchor="middle" fill="#94A3B8" font-size="9">Steep · P ↑ ⇒ TR ↑</text>
+        </svg>`
+      );
+    }
+
+    if (id === "production_stages") {
+      return wrap(
+        "Short-Run Production: TP, AP & MP (3 Stages)",
+        "Stage II (Rational Zone): MP cuts AP at AP max → MP = 0",
+        `<svg viewBox="0 0 380 205" fill="none" xmlns="http://www.w3.org/2000/svg">
+          <line x1="44" y1="18" x2="44" y2="172" stroke="#64748B" stroke-width="1.5"/>
+          <line x1="44" y1="150" x2="352" y2="150" stroke="#64748B" stroke-width="1.5"/>
+          <rect x="165" y="22" width="102" height="128" fill="rgba(52,211,153,0.08)"/>
+          <line x1="165" y1="22" x2="165" y2="172" stroke="#475569" stroke-dasharray="4 3"/>
+          <line x1="267" y1="22" x2="267" y2="172" stroke="#475569" stroke-dasharray="4 3"/>
+          <text x="104" y="36" text-anchor="middle" fill="#94A3B8" font-size="9.5" font-weight="700">Stage I</text>
+          <text x="216" y="36" text-anchor="middle" fill="#6EE7B7" font-size="9.5" font-weight="700">Stage II (Best)</text>
+          <text x="312" y="36" text-anchor="middle" fill="#FDA4AF" font-size="9.5" font-weight="700">Stage III</text>
+          <path d="M44 150 C 120 120, 175 44, 267 44 C 304 44, 330 62, 348 80" stroke="#60A5FA" stroke-width="2.5" fill="none"/>
+          <text x="267" y="36" dy="19" text-anchor="middle" fill="#93C5FD" font-size="9" font-weight="700">TP max</text>
+          <path d="M44 150 Q 115 74, 165 96 T 267 150 L 325 178" stroke="#FB7185" stroke-width="2.3" fill="none"/>
+          <text x="112" y="88" fill="#FDA4AF" font-size="9.5" font-weight="700">MP</text>
+          <path d="M44 150 Q 130 96, 165 96 Q 235 98, 336 132" stroke="#FBBF24" stroke-width="2.2" fill="none"/>
+          <text x="225" y="102" fill="#FDE68A" font-size="9.5" font-weight="700">AP</text>
+          <circle cx="165" cy="96" r="4" fill="#34D399"/>
+          <circle cx="267" cy="150" r="4" fill="#FB7185"/>
+        </svg>`
+      );
+    }
+
+    if (id === "cost_curves") {
+      return wrap(
+        "Short-Run Cost Curves: MC, ATC & AVC",
+        "MC cuts BOTH AVC and ATC at their minimum points",
+        `<svg viewBox="0 0 380 200" fill="none" xmlns="http://www.w3.org/2000/svg">
+          <line x1="46" y1="20" x2="46" y2="172" stroke="#64748B" stroke-width="1.6"/>
+          <line x1="46" y1="172" x2="345" y2="172" stroke="#64748B" stroke-width="1.6"/>
+          <text x="34" y="28" fill="#94A3B8" font-size="10" font-weight="700">$</text>
+          <text x="336" y="188" fill="#94A3B8" font-size="10" font-weight="700">Q</text>
+          <path d="M74 44 Q 186 128, 316 58" stroke="#60A5FA" stroke-width="2.5" fill="none"/>
+          <text x="320" y="60" fill="#93C5FD" font-size="10" font-weight="700">ATC</text>
+          <path d="M76 92 Q 165 152, 316 94" stroke="#FBBF24" stroke-width="2.4" fill="none"/>
+          <text x="320" y="96" fill="#FDE68A" font-size="10" font-weight="700">AVC</text>
+          <path d="M78 134 Q 130 162, 168 122 T 274 28" stroke="#FB7185" stroke-width="2.8" fill="none"/>
+          <text x="278" y="32" fill="#FDA4AF" font-size="10" font-weight="700">MC</text>
+          <circle cx="176" cy="121" r="4.5" fill="#34D399"/>
+          <circle cx="204" cy="91" r="4.5" fill="#34D399"/>
+        </svg>`
+      );
+    }
+
+    return "";
+  }
+
   function formatChatMessageHtml(text) {
     const lines = String(text || "").replace(/\r\n/g, "\n").split("\n");
     const out = [];
@@ -3346,6 +3597,15 @@
     while (i < lines.length) {
       const line = lines[i].trim();
       if (!line || /^[-_*]{3,}$/.test(line)) {
+        i++;
+        continue;
+      }
+
+      // Inline Study-Mode visual diagram tag: [[GRAPH:ppc_points]]
+      const gMatch = line.match(/^\[\[GRAPH:([a-z0-9_]+)\]\]$/i);
+      if (gMatch) {
+        const card = renderChatVisualGraph(gMatch[1]);
+        if (card) out.push(card);
         i++;
         continue;
       }
@@ -3897,7 +4157,8 @@
                 built += tokens[idx];
               }
               const done = idx >= tokens.length;
-              msgBody.innerHTML = formatChatMessageHtml(built) + (done ? "" : `<span class="ai-stream-cursor" aria-hidden="true"></span>`);
+              const safeBuilt = done ? built : built.replace(/\[\[GRAPH:[^\]]*$/i, "");
+              msgBody.innerHTML = formatChatMessageHtml(safeBuilt) + (done ? "" : `<span class="ai-stream-cursor" aria-hidden="true"></span>`);
               if (nearBottom) {
                 msgsEl.scrollTop = msgsEl.scrollHeight;
                 _chatScrollMap[targetKey] = msgsEl.scrollTop;

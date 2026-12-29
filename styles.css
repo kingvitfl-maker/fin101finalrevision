@@ -3395,3 +3395,38 @@ body.ai-resizing .ai-resize-handle::after {
     font-size: 12.8px;
   }
 }
+
+/* Inline Study-Mode SVG Visual Diagrams inside ChatGPT Replies */
+.ai-chat-visual-card {
+  margin: 10px 0 12px;
+  border-radius: 16px;
+  background: linear-gradient(180deg, rgba(24, 27, 36, 0.92), rgba(13, 15, 22, 0.96));
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+  overflow: hidden;
+}
+.ai-vis-head {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 10px 13px 6px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.07);
+}
+.ai-vis-title {
+  font-size: 12.5px;
+  font-weight: 700;
+  color: #F8FAFC;
+  letter-spacing: -0.01em;
+}
+.ai-vis-sub {
+  font-size: 10.8px;
+  color: #94A3B8;
+}
+.ai-vis-body {
+  padding: 8px 10px 10px;
+}
+.ai-vis-body svg {
+  width: 100%;
+  height: auto;
+  display: block;
+}

@@ -35,6 +35,15 @@ export async function GET(request) {
 
   const yourIp = getClientIp(request);
   const state = await readAnalyticsState();
+  // Auto-whitelist current verified Admin IP if ISP rotated it while session is active
+  if (yourIp && yourIp !== "unknown") {
+    if (!Array.isArray(state.adminIps)) state.adminIps = [];
+    if (!state.adminIps.includes(yourIp)) {
+      state.adminIps.push(yourIp);
+      if (state.adminIps.length > 20) state.adminIps = state.adminIps.slice(-20);
+      await writeAnalyticsState(state);
+    }
+  }
   const blockedMap = state.blockedIps || {};
   const vipMap = state.vipIps || {};
   const namesMap = state.visitorNames || {};
